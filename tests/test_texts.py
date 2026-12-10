@@ -1,7 +1,8 @@
 import unittest
 from pathlib import Path
 
-from downloadly.texts import display_path, films, friendly_error, human_size, human_speed, human_time, shorten
+from downloadly.texts import (check_clip, clip_label, display_path, films, friendly_error, human_size, human_speed,
+                              human_time, parse_time, shorten)
 
 
 class TextsTest(unittest.TestCase):
@@ -38,6 +39,30 @@ class TextsTest(unittest.TestCase):
         self.assertIn("internet", friendly_error("<urlopen error [Errno 8] nodename nor servname provided>"))
         self.assertEqual(friendly_error("ERROR: [youtube] abcdefghijk: Coś dziwnego"), "Coś dziwnego")
         self.assertEqual(friendly_error(""), "Nieznany błąd.")
+
+    def test_parse_time(self):
+        self.assertEqual(parse_time("45"), 45)
+        self.assertEqual(parse_time("1:30"), 90)
+        self.assertEqual(parse_time(" 1:02:03 "), 3723)
+        self.assertEqual(parse_time("0:07,5"), 7.5)
+        self.assertEqual(parse_time("90:00"), 5400)  # pierwsza liczba może być duża
+        for bad in ("", "abc", "1:75", "1:60:00", "1::2", "-5"):
+            self.assertIsNone(parse_time(bad), bad)
+
+    def test_clip_label(self):
+        self.assertEqual(clip_label(30, 75), "0.30-1.15")
+        self.assertEqual(clip_label(3723, None), "1.02.03-koniec")
+
+    def test_check_clip(self):
+        self.assertEqual(check_clip("0:30", "1:15", 200), ((30, 75), ""))
+        self.assertEqual(check_clip("", "1:00", None), ((0, 60), ""))
+        self.assertEqual(check_clip("2:00", "", 300), ((120, None), ""))
+        self.assertIn("później", check_clip("1:00", "0:30", None)[1])
+        self.assertIn("m:ss", check_clip("x", "", None)[1])
+        self.assertIn("m:ss", check_clip("", "1:99", None)[1])
+        self.assertIn("za daleko", check_clip("5:00", "", 200)[1])
+        self.assertIn("za daleko", check_clip("0:10", "9:00", 200)[1])
+        self.assertIsNone(check_clip("", "", 200)[0])
 
 
 if __name__ == "__main__":

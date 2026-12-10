@@ -99,3 +99,58 @@ def friendly_error(message: str) -> str:
             return text
     clean = re.sub(r"^(ERROR:\s*)?(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?", "", clean)
     return shorten(clean or "Nieznany błąd.", 160)
+
+
+_TIME = re.compile(r"^(?:(\d+):)?(?:(\d+):)?(\d+(?:[.,]\d+)?)$")
+
+
+def parse_time(text: str) -> Optional[float]:
+    """„1:30” → 90, „1:02:03” → 3723, „45” → 45; None, gdy tekst nie jest czasem.
+
+    Minuty i sekundy po dwukropku muszą być mniejsze niż 60 (oprócz pierwszej liczby).
+    """
+    text = (text or "").strip().replace(" ", "")
+    match = _TIME.match(text)
+    if not match:
+        return None
+    first, second, last = match.groups()
+    seconds = float(last.replace(",", "."))
+    parts = [int(p) for p in (first, second) if p is not None]
+    if parts and seconds >= 60:
+        return None
+    if len(parts) == 2 and parts[1] >= 60:
+        return None
+    total = seconds
+    for multiplier, value in zip((60, 3600), reversed(parts)):
+        total += value * multiplier
+    return total
+
+
+def clip_label(start: float, end: Optional[float]) -> str:
+    """Dopisek do nazwy pliku z fragmentem, np. „0.30-1.15” (bez dwukropków: Windows ich nie lubi)."""
+    def short(value: float) -> str:
+        return human_time(value).replace(":", ".")
+
+    return f"{short(start)}-{short(end) if end is not None else 'koniec'}"
+
+
+def check_clip(start_text: str, end_text: str, duration: Optional[float]) -> tuple[Optional[tuple], str]:
+    """Sprawdza pola „od” i „do”. Zwraca ((start, end), "") albo (None, opis błędu).
+
+    Puste „od” to początek filmu, puste „do” to jego koniec (end = None).
+    """
+    start = parse_time(start_text) if (start_text or "").strip() else 0.0
+    end = parse_time(end_text) if (end_text or "").strip() else None
+    if start is None:
+        return None, "Początek wpisz jako m:ss, np. 1:30."
+    if (end_text or "").strip() and end is None:
+        return None, "Koniec wpisz jako m:ss, np. 2:45."
+    if end is not None and end <= start:
+        return None, "Koniec musi być później niż początek."
+    if duration and start >= duration:
+        return None, f"Film trwa {human_time(duration)}, początek jest za daleko."
+    if duration and end is not None and end > duration + 1:
+        return None, f"Film trwa {human_time(duration)}, koniec jest za daleko."
+    if start == 0 and end is None:
+        return None, "Wpisz początek albo koniec fragmentu."
+    return (start, end), ""
