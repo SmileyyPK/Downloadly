@@ -68,6 +68,11 @@ def smoke_test() -> None:
             for fmt in ("mp3", "mp4"):
                 result = selftest.run(Path(tmp) / fmt, fmt)
                 print(f"konwersja {fmt}: {result.name} ({result.stat().st_size} B)")
+            clip = selftest.run(Path(tmp) / "clip", "mp3", clip=(1, 3), loudnorm=True)
+            length = selftest.duration(clip)
+            if not 1.5 < length < 2.6:
+                raise SystemExit(f"fragment ma {length:.2f} s zamiast 2 s")
+            print(f"fragment + loudnorm: {clip.name} ({length:.2f} s)")
             url = os.environ.get("SMOKE_TEST_URL")
             if url:
                 from downloadly.downloader import DONE, Downloader, Job

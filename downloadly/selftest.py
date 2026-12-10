@@ -19,7 +19,7 @@ from typing import Iterator
 from .tools import ffmpeg_path
 
 
-def make_clip(folder: Path, seconds: int = 2) -> Path:
+def make_clip(folder: Path, seconds: int = 4) -> Path:
     ffmpeg = ffmpeg_path()
     if not ffmpeg:
         raise RuntimeError("brak ffmpeg")
@@ -34,8 +34,57 @@ def make_clip(folder: Path, seconds: int = 2) -> Path:
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    """Serwer plików z obsługą `Range`: ffmpeg przewija plik przy pobieraniu fragmentu."""
+
     def log_message(self, *args) -> None:
         pass
+
+    def send_head(self):  # type: ignore[override]
+        import os
+        import re
+
+        match = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        path = self.translate_path(self.path)
+        if not match or not os.path.isfile(path):
+            return super().send_head()
+        size = os.path.getsize(path)
+        start = int(match.group(1))
+        end = min(int(match.group(2)) if match.group(2) else size - 1, size - 1)
+        if start >= size:
+            self.send_error(416)
+            return None
+        handle = open(path, "rb")
+        handle.seek(start)
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        self.end_headers()
+        return _Limited(handle, end - start + 1)
+
+    def end_headers(self) -> None:
+        if not self.headers.get("Range"):
+            self.send_header("Accept-Ranges", "bytes")
+        super().end_headers()
+
+
+class _Limited:
+    """Plik, z którego `copyfile` przeczyta najwyżej `left` bajtów."""
+
+    def __init__(self, handle, left: int) -> None:
+        self.handle, self.left = handle, left
+
+    def read(self, size: int = -1) -> bytes:
+        if self.left <= 0:
+            return b""
+        size = self.left if size < 0 else min(size, self.left)
+        data = self.handle.read(size)
+        self.left -= len(data)
+        return data
+
+    def close(self) -> None:
+        self.handle.close()
 
 
 @contextlib.contextmanager
@@ -52,8 +101,25 @@ def serve(folder: Path) -> Iterator[str]:
         server.server_close()
 
 
-def run(folder: Path, fmt: str = "mp3") -> Path:
-    """Pobiera klip jako `fmt` do `folder/out` i zwraca ścieżkę pliku. Rzuca błąd, gdy coś nie działa."""
+def duration(path: Path) -> float:
+    """Długość pliku w sekundach (z komunikatów ffmpeg, bez ffprobe)."""
+    import re
+
+    kwargs = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    out = subprocess.run([ffmpeg_path() or "ffmpeg", "-hide_banner", "-i", str(path)], capture_output=True,
+                         text=True, timeout=60, **kwargs)
+    match = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", out.stderr)
+    if not match:
+        raise RuntimeError(f"nie znam długości pliku {path}")
+    hours, minutes, seconds = match.groups()
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def run(folder: Path, fmt: str = "mp3", **job_options) -> Path:
+    """Pobiera klip jako `fmt` do `folder/out` i zwraca ścieżkę pliku. Rzuca błąd, gdy coś nie działa.
+
+    job_options trafiają do `Job`, np. clip=(1, 3) albo loudnorm=True.
+    """
     from .downloader import DONE, Downloader, Job
 
     source = folder / "src"
@@ -65,7 +131,7 @@ def run(folder: Path, fmt: str = "mp3") -> Path:
     downloader = Downloader(lambda job_id, change: events.append(change))
     try:
         with serve(source) as base:
-            job = Job(url=f"{base}/klip.mp4", fmt=fmt, quality=None, folder=out, tags=False)
+            job = Job(url=f"{base}/klip.mp4", fmt=fmt, quality=None, folder=out, tags=False, **job_options)
             downloader.run(job)
     finally:
         downloader.stop()
