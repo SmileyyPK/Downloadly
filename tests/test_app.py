@@ -125,6 +125,17 @@ class AppTest(unittest.TestCase):
         self.app.clear_finished()
         self.assertEqual(self.app.rows, {})
 
+    def test_thumbnail_then_empty(self):
+        from PIL import Image
+        import io
+        buffer = io.BytesIO()
+        Image.new("RGB", (32, 18), "red").save(buffer, "JPEG")
+        self.app._show_info(VideoInfo(title="Film", duration=5, thumbnail=buffer.getvalue()))
+        self.pump()
+        self.app._preview_empty()  # wcześniej: TclError „image pyimage… does not exist”
+        self.pump()
+        self.assertEqual(self.app.thumb.cget("text"), "▶")
+
     def test_error_and_retry(self):
         self.app.url_var.set("https://www.youtube.com/watch?v=jNQXAC9IVRw")
         self.app.download()

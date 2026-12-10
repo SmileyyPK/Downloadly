@@ -713,12 +713,15 @@ class App(ctk.CTk):
         self._update_whole_switch()
 
     def _set_thumb(self, image: Optional[ctk.CTkImage]) -> None:
-        self._thumb_image = image  # referencja, żeby obrazek nie zniknął
         self.thumb.configure(image=image)  # type: ignore[arg-type]
         if image is None:
+            # CTkLabel przy image=None zostawia stary obrazek w Tk, a ten za chwilę znika z pamięci
+            # („image pyimage… does not exist”), więc czyścimy go sami, zanim puścimy referencję.
+            self.thumb._label.configure(image="")
             self.thumb.configure(text="▶", text_color=st.LINE2, font=st.ctk_font(26))
         else:
             self.thumb.configure(text="")
+        self._thumb_image = image  # referencja, żeby obrazek nie zniknął
 
     def _update_whole_switch(self) -> None:
         self.clip_row.pack_forget()  # kolejność: najpierw „Cała playlista”, pod nią fragment
