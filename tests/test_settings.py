@@ -43,6 +43,23 @@ class SettingsTest(unittest.TestCase):
         settings = Settings(folder=str(Path(self.tmp.name) / "nie-ma"))
         self.assertTrue(settings.folder_path().is_dir())
 
+    def test_new_options(self):
+        defaults = Settings.load(self.path)
+        self.assertFalse(defaults.subtitles)
+        self.assertFalse(defaults.loudnorm)
+        self.assertEqual(defaults.sub_langs, ["pl", "en"])
+        Settings(subtitles=True, loudnorm=True, sub_langs=["DE", "en"]).save(self.path)
+        loaded = Settings.load(self.path)
+        self.assertTrue(loaded.subtitles and loaded.loudnorm)
+        self.assertEqual(loaded.sub_langs, ["de", "en"])
+
+    def test_bad_sub_langs(self):
+        self.path.parent.mkdir(parents=True)
+        for value in ("[]", '["", 5]', '[".*"]'):
+            with self.subTest(value=value):
+                self.path.write_text('{"sub_langs": %s}' % value, "utf-8")
+                self.assertEqual(Settings.load(self.path).sub_langs, ["pl", "en"])
+
 
 if __name__ == "__main__":
     unittest.main()
