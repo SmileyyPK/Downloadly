@@ -1,4 +1,4 @@
-"""Okno Downloadly: link, podgląd, format i jakość, folder, kolejka pobierania.
+"""Okno Downloadly: link albo wyszukiwanie, podgląd z fragmentem, format i jakość, folder, kolejka.
 
 yt-dlp działa w wątkach w tle (`Downloader`, `fetch_info`). Wyniki trafiają do okna przez
 kolejkę `self.events`, którą co chwilę opróżnia `_poll` (Tk działa tylko w jednym wątku).
@@ -16,17 +16,18 @@ import tkinter as tk
 import webbrowser
 from pathlib import Path
 from tkinter import filedialog
-from typing import Optional
+from typing import Callable, Optional
 
 import customtkinter as ctk
 
 from .. import APP_NAME, REPO, __version__, updates
 from ..downloader import (CANCELLED, CONVERTING, DONE, DOWNLOADING, ERROR, FINISHED_STATES, QUEUED,
-                          Downloader, Job, VideoInfo, fetch_info)
+                          Downloader, Job, SearchResult, VideoInfo, fetch_info, fetch_thumbnails, search)
 from ..formats import FORMAT_KEYS, FORMATS
 from ..links import Link, parse
 from ..settings import Settings
-from ..texts import display_path, films, human_size, human_speed, human_time, shorten
+from ..texts import (check_clip, display_path, films, human_size, human_speed, human_time, human_views, shorten,
+                     subtitle_langs)
 from . import style as st
 from .tk_fonts import load_fonts
 
@@ -34,10 +35,31 @@ IS_MAC = sys.platform == "darwin"
 MOD_KEY = "Command" if IS_MAC else "Control"
 MOD_LABEL = "⌘" if IS_MAC else "Ctrl+"
 THUMB = (160, 90)
+SEARCH_THUMB = (128, 72)
 UPDATE_EVERY_MS = 24 * 60 * 60 * 1000  # przy otwartym oknie sprawdzamy raz na dobę
 STEPS = {"ExtractAudio": "Konwersja do {fmt}…", "Merger": "Łączenie obrazu i dźwięku…",
          "VideoRemuxer": "Zapisywanie jako MP4…", "Metadata": "Dopisywanie tagów…",
-         "EmbedThumbnail": "Dodawanie okładki…"}
+         "EmbedThumbnail": "Dodawanie okładki…", "Loudnorm": "Konwersja do {fmt} i wyrównanie głośności…",
+         "SubtitlesConvertor": "Zamiana napisów na .srt…"}
+
+
+def looks_like_url(text: str) -> bool:
+    """Czy tekst to adres (wtedy nie szukamy go jak frazy)."""
+    first = (text or "").strip().split(" ")[0].lower()
+    return "://" in first or first.startswith("www.") or (
+        "." in first and "/" in first and " " not in text.strip())
+
+
+def thumbnail_image(data: Optional[bytes], size: tuple[int, int]) -> Optional[ctk.CTkImage]:
+    if not data:
+        return None
+    try:
+        from PIL import Image, ImageOps
+
+        picture = ImageOps.fit(Image.open(io.BytesIO(data)).convert("RGB"), (size[0] * 2, size[1] * 2))
+        return ctk.CTkImage(picture, size=size)
+    except Exception:
+        return None
 
 
 def reveal(path: Path) -> None:
@@ -108,6 +130,117 @@ class ConfirmDialog(ctk.CTkToplevel):
         return dialog.result
 
 
+class SearchDialog(ctk.CTkToplevel):
+    """Wyniki wyszukiwania: klik (albo ↑↓ i ↵) wybiera film, Esc zamyka."""
+
+    def __init__(self, parent: "App", query: str, results: list[SearchResult],
+                 on_pick: Callable[[SearchResult], None]) -> None:
+        super().__init__(parent, fg_color=st.BG)
+        self.withdraw()
+        self.title(f"{APP_NAME} · szukaj")
+        self.transient(parent)
+        st.prepare_window(self)
+        self.results = results
+        self.on_pick = on_pick
+        self.selected = 0
+        self.rows: list[ctk.CTkFrame] = []
+        self.thumbs: list[ctk.CTkLabel] = []
+        self._images: dict[int, ctk.CTkImage] = {}
+        self._thumb_queue: queue.Queue = queue.Queue()
+        self._stop = threading.Event()
+
+        head = tk.Frame(self, bg=st.BG)
+        head.pack(fill="x", padx=26, pady=(22, 12))
+        tk.Frame(head, bg=st.RED, width=28, height=2).pack(anchor="w", pady=(0, 12))
+        st.label(head, f"Wyniki dla „{shorten(query, 48)}”", 19, st.TEXT, bold=True, anchor="w").pack(fill="x")
+        st.label(head, "Kliknij film, żeby go wybrać  ·  ↑↓ i ↵ z klawiatury  ·  Esc zamyka", 11, st.DIM,
+                 mono_font=True, anchor="w").pack(fill="x", pady=(6, 0))
+        self.list = ctk.CTkScrollableFrame(self, fg_color=st.BG, corner_radius=0, scrollbar_button_color=st.LINE2,
+                                           scrollbar_button_hover_color=st.DIM)
+        self.list.pack(fill="both", expand=True, padx=(20, 8), pady=(0, 18))
+        for index, result in enumerate(results):
+            self._add_row(index, result)
+        self._paint()
+
+        self.bind("<Escape>", lambda _e: self.close())
+        self.bind("<Return>", lambda _e: self.pick(self.selected))
+        self.bind("<Down>", lambda _e: self._move(1))
+        self.bind("<Up>", lambda _e: self._move(-1))
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        width, height = 660, min(620, parent.winfo_height() - 40 if parent.winfo_height() > 200 else 620)
+        x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
+        y = parent.winfo_rooty() + 40
+        self.geometry(f"{width}x{max(360, height)}+{max(0, x)}+{max(0, y)}")
+        self.deiconify()
+        self.lift()
+        self.focus_force()
+        threading.Thread(target=fetch_thumbnails, args=([r.thumbnail for r in results],
+                         lambda i, data: self._thumb_queue.put((i, data)), self._stop), daemon=True).start()
+        self.after(100, self._poll_thumbs)
+
+    def _add_row(self, index: int, result: SearchResult) -> None:
+        row = ctk.CTkFrame(self.list, fg_color=st.PANEL, border_width=1, border_color=st.LINE, corner_radius=12,
+                           cursor="hand2")
+        row.pack(fill="x", pady=(0, 8), padx=(0, 6))
+        inner = tk.Frame(row, bg=st.PANEL, cursor="hand2")
+        inner.pack(fill="x", padx=10, pady=10)
+        thumb = ctk.CTkLabel(inner, text="▶", width=SEARCH_THUMB[0], height=SEARCH_THUMB[1], corner_radius=8,
+                             fg_color=st.ICON_BG, text_color=st.LINE2, font=st.ctk_font(20))
+        thumb.pack(side="left")
+        text = tk.Frame(inner, bg=st.PANEL, cursor="hand2")
+        text.pack(side="left", fill="both", expand=True, padx=(14, 4))
+        title = st.label(text, shorten(result.title, 90), 14, st.TEXT, st.PANEL, bold=True, anchor="w",
+                         justify="left", wraplength=430, cursor="hand2")
+        title.pack(fill="x")
+        meta = [m for m in (result.channel, human_time(result.duration), human_views(result.views)) if m]
+        info = st.label(text, "  ·  ".join(meta), 11, st.DIM, st.PANEL, mono_font=True, anchor="w", cursor="hand2")
+        info.pack(fill="x", pady=(6, 0))
+        for widget in (row, inner, thumb, text, title, info):
+            widget.bind("<Button-1>", lambda _e, i=index: self.pick(i), add="+")
+            widget.bind("<Enter>", lambda _e, i=index: self._hover(i), add="+")
+        self.rows.append(row)
+        self.thumbs.append(thumb)
+
+    def _hover(self, index: int) -> None:
+        self.selected = index
+        self._paint()
+
+    def _move(self, step: int) -> None:
+        if self.rows:
+            self.selected = (self.selected + step) % len(self.rows)
+            self._paint()
+
+    def _paint(self) -> None:
+        for index, row in enumerate(self.rows):
+            row.configure(border_color=st.RED if index == self.selected else st.LINE)
+
+    def _poll_thumbs(self) -> None:
+        if not self.winfo_exists():
+            return
+        try:
+            while True:
+                index, data = self._thumb_queue.get_nowait()
+                image = thumbnail_image(data, SEARCH_THUMB)
+                if image is not None and index < len(self.thumbs):
+                    self._images[index] = image  # referencja, żeby obrazek nie zniknął
+                    self.thumbs[index].configure(image=image, text="")
+        except queue.Empty:
+            pass
+        if not self._stop.is_set():
+            self.after(120, self._poll_thumbs)
+
+    def pick(self, index: int) -> None:
+        if 0 <= index < len(self.results):
+            result = self.results[index]
+            self.close()
+            self.on_pick(result)
+
+    def close(self) -> None:
+        self._stop.set()
+        if self.winfo_exists():
+            self.destroy()
+
+
 class JobRow(ctk.CTkFrame):
     """Jeden wiersz kolejki: format, tytuł, stan, pasek postępu, przycisk."""
 
@@ -138,6 +271,9 @@ class JobRow(ctk.CTkFrame):
         quality = self.job.quality and dict((q.key, q.label) for q in FORMATS[self.job.fmt].qualities).get(
             self.job.quality, "")
         suffix = f"  ·  {quality}{' kb/s' if FORMATS[self.job.fmt].audio else ''}" if quality else ""
+        if self.job.clip:
+            start, end = self.job.clip
+            suffix += f"  ·  fragment {human_time(start)}–{human_time(end) if end is not None else 'koniec'}"
         self.title.configure(text=shorten(title, 64))
         self.quality_text = suffix
 
@@ -170,7 +306,13 @@ class JobRow(ctk.CTkFrame):
             size = sum(f.stat().st_size for f in files)
             what = films(len(files)) if self.job.playlist else human_size(size)
             note = "  ·  część filmów się nie pobrała" if change.get("partial") else ""
-            self._status(f"Gotowe  ·  {what}{note}", st.ERROR if note else st.OK)
+            extra = ""
+            langs = subtitle_langs(change.get("subtitles") or [])
+            if langs:
+                extra += f"  ·  napisy {', '.join(langs)}"
+            for text in change.get("notes") or []:
+                extra += f"  ·  {text}"
+            self._status(f"Gotowe  ·  {what}{extra}{note}", st.ERROR if note else st.OK)
             self.bar.configure(progress_color=st.OK)
             self.bar.set(1)
             self.button.configure(text="Pokaż")
@@ -230,6 +372,14 @@ class App(ctk.CTk):
         self.whole_var = tk.BooleanVar(value=False)
         self.compat_var = tk.BooleanVar(value=self.settings.compatible)
         self.tags_var = tk.BooleanVar(value=self.settings.tags)
+        self.subs_var = tk.BooleanVar(value=self.settings.subtitles)
+        self.loud_var = tk.BooleanVar(value=self.settings.loudnorm)
+        self.clip_var = tk.BooleanVar(value=False)
+        self.clip_start = tk.StringVar()
+        self.clip_end = tk.StringVar()
+        self.query = ""
+        self.search_request = 0
+        self.search_dialog: Optional[SearchDialog] = None
         self._update_release: Optional[updates.Release] = None
         self._update_skipped = ""
 
@@ -291,7 +441,7 @@ class App(ctk.CTk):
         self.tools_dot.pack(side="left")
         self.tools_label = st.label(inner, "sprawdzam yt-dlp, ffmpeg i deno…", 11, st.DIM, st.BG2, mono_font=True)
         self.tools_label.pack(side="left", padx=(8, 0))
-        st.label(inner, f"↵ pobierz  ·  {MOD_LABEL}1–4 format  ·  {MOD_LABEL}O folder", 11, st.DIM, st.BG2,
+        st.label(inner, f"↵ pobierz / szukaj  ·  {MOD_LABEL}1–4 format  ·  {MOD_LABEL}O folder", 11, st.DIM, st.BG2,
                  mono_font=True).pack(side="right")
 
         body = tk.Frame(self, bg=st.BG)
@@ -347,13 +497,13 @@ class App(ctk.CTk):
         self._hide_update()
 
     def _build_link(self, body: tk.Frame) -> None:
-        frame, _ = st.section_label(body, "01", "LINK Z YOUTUBE")
+        frame, _ = st.section_label(body, "01", "LINK ALBO WYSZUKIWANIE")
         frame.pack(fill="x")
         row = tk.Frame(body, bg=st.BG)
         row.pack(fill="x", pady=(10, 0))
         self.entry = ctk.CTkEntry(row, textvariable=self.url_var, height=46, corner_radius=23, border_width=1,
                                   fg_color=st.PANEL, border_color=st.LINE2, text_color=st.TEXT,
-                                  placeholder_text="Wklej link do filmu albo playlisty…",
+                                  placeholder_text="Wklej link albo wpisz, czego szukać…",
                                   placeholder_text_color=st.DIM, font=st.ctk_font(14))
         self.entry.pack(side="left", fill="x", expand=True)
         self.entry.bind("<Return>", lambda _e: self.download())
@@ -377,7 +527,30 @@ class App(ctk.CTk):
         self.preview_meta = st.label(text, "", 11, st.DIM, st.PANEL, mono_font=True, anchor="w")
         self.preview_meta.pack(fill="x", pady=(6, 0))
         self.whole_switch = st.switch(text, "Cała playlista", self.whole_var, self._whole_changed, bg=st.PANEL)
+        self._build_clip(text)
         self._preview_empty()
+
+    def _build_clip(self, parent: tk.Frame) -> None:
+        """„Tylko fragment”: od–do w m:ss, widoczne przy pojedynczym filmie."""
+        self.clip_row = tk.Frame(parent, bg=st.PANEL)
+        self.clip_switch = st.switch(self.clip_row, "Tylko fragment", self.clip_var, self._clip_toggled, bg=st.PANEL)
+        self.clip_switch.pack(side="left")
+        self.clip_fields = tk.Frame(self.clip_row, bg=st.PANEL)
+        self.clip_entries = []
+        for caption, variable in (("od", self.clip_start), ("do", self.clip_end)):
+            st.label(self.clip_fields, caption, 11, st.DIM, st.PANEL, mono_font=True).pack(side="left", padx=(12, 6))
+            entry = ctk.CTkEntry(self.clip_fields, textvariable=variable, width=78, height=30, corner_radius=15,
+                                 border_width=1, fg_color=st.BG, border_color=st.LINE2, text_color=st.TEXT,
+                                 placeholder_text="0:00" if caption == "od" else "koniec",
+                                 placeholder_text_color=st.DIM, font=st.ctk_font(12, mono_font=True),
+                                 justify="center")
+            entry.pack(side="left")
+            entry.bind("<Return>", lambda _e: self.download())
+            entry.bind("<FocusIn>", lambda _e, e=entry: e.configure(border_color=st.RED), add="+")
+            entry.bind("<FocusOut>", lambda _e, e=entry: e.configure(border_color=st.LINE2), add="+")
+            variable.trace_add("write", lambda *_: self.clip_error.configure(text=""))
+            self.clip_entries.append(entry)
+        self.clip_error = st.label(parent, "", 11, st.ERROR, st.PANEL, anchor="w")
 
     def _build_format(self, body: tk.Frame) -> None:
         frame, _ = st.section_label(body, "02", "FORMAT I JAKOŚĆ")
@@ -400,6 +573,9 @@ class App(ctk.CTk):
         tk.Frame(options, bg=st.BG, height=26, width=1).pack(side="left")  # stała wysokość wiersza
         self.tags_switch = st.switch(options, "Okładka i tagi", self.tags_var, self._options_changed)
         self.compat_switch = st.switch(options, "Zgodne MP4 (H.264 + AAC)", self.compat_var, self._options_changed)
+        langs = ", ".join(lang.upper() for lang in self.settings.sub_langs)
+        self.subs_switch = st.switch(options, f"Napisy .srt ({langs})", self.subs_var, self._options_changed)
+        self.loud_switch = st.switch(options, "Wyrównaj głośność", self.loud_var, self._options_changed)
 
     def _build_folder(self, body: tk.Frame) -> None:
         frame, _ = st.section_label(body, "03", "ZAPISZ W")
@@ -462,22 +638,32 @@ class App(ctk.CTk):
         text = self.url_var.get().strip()
         self.info = None
         self.info_request += 1
+        self.search_request += 1
+        self.query = ""
         if not text:
             self.link = None
+            self._reset_clip()
             self._preview_empty()
             return
         link = parse(text)
         if link != self.link:
             self.whole_var.set(bool(link and link.is_playlist_only))
+            self._reset_clip()
         self.link = link
         if not link:
-            self._preview_message("To nie wygląda na link do YouTube.",
-                                  "Skopiuj adres filmu z paska przeglądarki albo przycisku Udostępnij.", error=True)
+            if looks_like_url(text):
+                self._preview_message("To nie wygląda na link do YouTube.",
+                                      "Skopiuj adres filmu z paska przeglądarki albo przycisku Udostępnij.", error=True)
+            else:
+                self.query = " ".join(text.split())
+                self._preview_message(f"Szukaj na YouTube: „{shorten(self.query, 60)}”",
+                                      "↵ albo Pobierz pokaże listę wyników do wyboru")
             return
         self._preview_message("Sprawdzam link…", link.url)
         self._fetch_job = self.after(350, self._fetch)
 
     def _whole_changed(self) -> None:
+        self._reset_clip()
         self.info = None
         self.info_request += 1
         self._preview_message("Sprawdzam link…", self.link.with_playlist(self.whole_var.get()) if self.link else "")
@@ -511,22 +697,14 @@ class App(ctk.CTk):
             meta.append(human_time(info.duration))
         self.preview_title.configure(text=shorten(info.title, 110), fg=st.TEXT)
         self.preview_meta.configure(text="  ·  ".join(meta), fg=st.DIM)
-        image = None
-        if info.thumbnail:
-            try:
-                from PIL import Image, ImageOps
-
-                picture = ImageOps.fit(Image.open(io.BytesIO(info.thumbnail)).convert("RGB"),
-                                       (THUMB[0] * 2, THUMB[1] * 2))
-                image = ctk.CTkImage(picture, size=THUMB)
-            except Exception:
-                image = None
-        self._set_thumb(image)
+        self._set_thumb(thumbnail_image(info.thumbnail, THUMB))
         self._update_whole_switch()
+        if self.clip_var.get() and not self.clip_end.get() and info.duration and not info.is_playlist:
+            self.clip_end.set(human_time(info.duration))
 
     def _preview_empty(self) -> None:
-        self._preview_message("Wklej link, a tu pojawi się podgląd.",
-                              "youtube.com/watch?v=…  ·  youtu.be/…  ·  shorts  ·  playlisty")
+        self._preview_message("Wklej link albo wpisz, czego szukać.",
+                              "youtube.com/watch?v=…  ·  youtu.be/…  ·  playlisty  ·  „lofi hip hop”")
 
     def _preview_message(self, title: str, meta: str, error: bool = False) -> None:
         self.preview_title.configure(text=title, fg=st.ERROR if error else st.MUTED)
@@ -543,10 +721,91 @@ class App(ctk.CTk):
             self.thumb.configure(text="")
 
     def _update_whole_switch(self) -> None:
+        self.clip_row.pack_forget()  # kolejność: najpierw „Cała playlista”, pod nią fragment
+        self.clip_error.pack_forget()
         if self.link and self.link.playlist_id and not self.link.is_playlist_only:
             self.whole_switch.pack(anchor="w", pady=(10, 0))
         else:
             self.whole_switch.pack_forget()
+        self._update_clip_row()
+
+    # ---------- fragment ----------
+
+    def _clip_allowed(self) -> bool:
+        return bool(self.link and self.link.video_id and not self.whole_var.get())
+
+    def _update_clip_row(self) -> None:
+        if self._clip_allowed():
+            self.clip_row.pack(anchor="w", pady=(10, 0))
+        else:
+            self.clip_row.pack_forget()
+            self.clip_error.pack_forget()
+
+    def _clip_toggled(self) -> None:
+        if self.clip_var.get():
+            self.clip_fields.pack(side="left")
+            if not self.clip_start.get():
+                self.clip_start.set("0:00")
+            if not self.clip_end.get() and self.info and self.info.duration:
+                self.clip_end.set(human_time(self.info.duration))
+            self.clip_entries[0].focus_set()
+        else:
+            self.clip_fields.pack_forget()
+            self.clip_error.pack_forget()
+
+    def _reset_clip(self) -> None:
+        self.clip_var.set(False)
+        self.clip_start.set("")
+        self.clip_end.set("")
+        self._clip_toggled()
+
+    def _clip_value(self) -> tuple[bool, Optional[tuple]]:
+        """(czy można pobierać, fragment albo None). Przy błędzie pokazuje go pod polami."""
+        if not (self.clip_var.get() and self._clip_allowed()):
+            return True, None
+        duration = self.info.duration if self.info else None
+        clip, error = check_clip(self.clip_start.get(), self.clip_end.get(), duration)
+        if error:
+            self.clip_error.configure(text=error)
+            self.clip_error.pack(anchor="w", pady=(6, 0))
+            return False, None
+        return True, clip
+
+    # ---------- wyszukiwanie ----------
+
+    def search(self) -> None:
+        query = self.query
+        if not query:
+            return
+        self.search_request += 1
+        request = self.search_request
+        self._preview_message(f"Szukam „{shorten(query, 60)}”…", "YouTube · pierwsze wyniki")
+
+        def work() -> None:
+            try:
+                result: object = search(query)
+            except RuntimeError as exc:
+                result = str(exc)
+            self.events.put(("search", request, (query, result)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_results(self, query: str, results: object) -> None:
+        if isinstance(results, str):
+            self._preview_message(results, f"Szukano: „{shorten(query, 60)}”", error=True)
+            return
+        if not results:
+            self._preview_message("Nic nie znaleziono.", f"Spróbuj inaczej niż „{shorten(query, 60)}”", error=True)
+            return
+        self._preview_message(f"Wyniki dla „{shorten(query, 60)}” są w osobnym oknie.",
+                              "Wybierz film, a pojawi się tu jego podgląd")
+        if self.search_dialog is not None and self.search_dialog.winfo_exists():
+            self.search_dialog.close()
+        self.search_dialog = SearchDialog(self, query, results, self._pick_result)  # type: ignore[arg-type]
+
+    def _pick_result(self, result: SearchResult) -> None:
+        self.url_var.set(result.url)
+        self._focus_entry()
 
     # ---------- format, jakość, folder ----------
 
@@ -567,12 +826,14 @@ class App(ctk.CTk):
             self.quality_switch.pack()
         self.quality_unit.configure(text="kb/s" if spec.audio and spec.qualities else "")
         self.hint.configure(text=spec.hint)
-        self.tags_switch.pack_forget()
-        self.compat_switch.pack_forget()
-        if spec.tags:
-            self.tags_switch.pack(side="left")
-        if key == "mp4":
-            self.compat_switch.pack(side="left", padx=(22, 0))
+        switches = [self.tags_switch, self.compat_switch, self.subs_switch, self.loud_switch]
+        for widget in switches:
+            widget.pack_forget()
+        shown = [self.tags_switch] if spec.tags else []
+        shown += [self.compat_switch, self.subs_switch] if key == "mp4" else []
+        shown += [self.loud_switch] if spec.audio else []
+        for index, widget in enumerate(shown):
+            widget.pack(side="left", padx=(0 if index == 0 else 22, 0))
 
     def _pick_quality(self, quality: str) -> None:
         self.settings.qualities[self.settings.format] = quality
@@ -581,6 +842,8 @@ class App(ctk.CTk):
     def _options_changed(self) -> None:
         self.settings.compatible = bool(self.compat_var.get())
         self.settings.tags = bool(self.tags_var.get())
+        self.settings.subtitles = bool(self.subs_var.get())
+        self.settings.loudnorm = bool(self.loud_var.get())
         self.settings.save()
 
     def choose_folder(self) -> None:
@@ -599,16 +862,24 @@ class App(ctk.CTk):
     def download(self) -> None:
         link = parse(self.url_var.get())
         if not link:
-            self._preview_message("Najpierw wklej link do filmu z YouTube.",
+            if self.query:
+                self.search()
+                return
+            self._preview_message("Najpierw wklej link albo wpisz, czego szukać.",
                                   "Skopiuj adres z przeglądarki i kliknij Wklej.", error=True)
             self._focus_entry()
             return
         whole = bool(self.whole_var.get() and link.playlist_id)
+        ok, clip = self._clip_value()
+        if not ok:
+            return
         fmt = self.settings.format
         title = self.info.title if self.info else ""
         job = Job(url=link.with_playlist(whole), fmt=fmt, quality=self.settings.quality(fmt) or None,
                   folder=self.settings.folder_path(), playlist=whole, compatible=self.settings.compatible,
-                  tags=self.settings.tags, title=title)
+                  tags=self.settings.tags, clip=clip, subtitles=self.settings.subtitles and fmt == "mp4",
+                  sub_langs=tuple(self.settings.sub_langs), loudnorm=self.settings.loudnorm and FORMATS[fmt].audio,
+                  title=title)
         self._add_job(job)
         self._last_clipboard = self.url_var.get().strip()
         self.url_var.set("")
@@ -627,7 +898,8 @@ class App(ctk.CTk):
     def retry(self, row: JobRow) -> None:
         old = row.job
         job = Job(url=old.url, fmt=old.fmt, quality=old.quality, folder=old.folder, playlist=old.playlist,
-                  compatible=old.compatible, tags=old.tags, title=old.title)
+                  compatible=old.compatible, tags=old.tags, clip=old.clip, subtitles=old.subtitles,
+                  sub_langs=old.sub_langs, loudnorm=old.loudnorm, title=old.title)
         self._remove_row(row)
         self._add_job(job)
 
@@ -653,6 +925,8 @@ class App(ctk.CTk):
                         self._show_info(payload)
                     else:
                         self._preview_message(str(payload), self.link.url if self.link else "", error=True)
+                elif kind == "search" and key == self.search_request:
+                    self._show_results(*payload)
                 elif kind == "tools":
                     ok, text = payload
                     self.tools_dot.configure(fg=st.OK if ok else st.RED)

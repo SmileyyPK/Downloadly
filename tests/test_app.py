@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from downloadly.downloader import VideoInfo
+from downloadly.downloader import SearchResult, VideoInfo
 from downloadly.settings import Settings
 
 
@@ -44,6 +44,10 @@ class AppTest(unittest.TestCase):
             mock.patch.object(app_module, "Downloader", FakeDownloader),
             mock.patch.object(app_module, "fetch_info",
                               return_value=VideoInfo(title="Me at the zoo", channel="jawed", duration=19)),
+            mock.patch.object(app_module, "search", return_value=[
+                SearchResult("jNQXAC9IVRw", "Me at the zoo", "jawed", 19, 300),
+                SearchResult("9bZkp7q19f0", "Gangnam Style", "officialpsy", 253, 5_000_000_000)]),
+            mock.patch.object(app_module, "fetch_thumbnails"),
         ]
         for patch in cls.patches:
             patch.start()
@@ -69,6 +73,9 @@ class AppTest(unittest.TestCase):
             self.app._remove_row(row)
         self.app.url_var.set("")
         self.app.whole_var.set(False)
+        self.app.subs_var.set(False)
+        self.app.loud_var.set(False)
+        self.app._options_changed()
         self.app.downloader.jobs.clear()
         self.app._pick_format("mp3")
         self.pump()
@@ -183,6 +190,89 @@ class AppTest(unittest.TestCase):
         destroy.assert_called_once()
         self.assertTrue(job.cancel.is_set())
         self.assertTrue(downloader.stopped)
+
+    def test_search_and_pick(self):
+        self.app.url_var.set("lofi   hip hop")
+        self.pump()
+        self.assertIn("Szukaj na YouTube", self.app.preview_title.cget("text"))
+        self.app.download()  # zamiast pobierać: szuka
+        self.wait_for(lambda: self.app.search_dialog is not None and self.app.search_dialog.winfo_exists())
+        self.assertEqual(self.app.downloader.jobs, [])
+        self.module.search.assert_called_with("lofi hip hop")
+        dialog = self.app.search_dialog
+        self.assertEqual(len(dialog.rows), 2)
+        dialog._move(1)
+        self.assertEqual(dialog.selected, 1)
+        dialog.pick(dialog.selected)
+        self.assertFalse(dialog.winfo_exists())
+        self.assertEqual(self.app.url_var.get(), "https://www.youtube.com/watch?v=9bZkp7q19f0")
+        self.assertIsNotNone(self.app.link)
+
+    def test_stale_search_ignored(self):
+        self.app.url_var.set("coś")
+        self.app.search()
+        self.app.url_var.set("https://www.youtube.com/watch?v=jNQXAC9IVRw")  # użytkownik zmienił zdanie
+        self.pump(40)
+        self.assertTrue(self.app.search_dialog is None or not self.app.search_dialog.winfo_exists())
+
+    def test_clip(self):
+        self.app.url_var.set("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+        self.app._fetch()
+        self.wait_for(lambda: self.app.info is not None)
+        self.assertTrue(self.app.clip_row.winfo_manager())
+        self.app.clip_var.set(True)
+        self.app._clip_toggled()
+        self.assertEqual((self.app.clip_start.get(), self.app.clip_end.get()), ("0:00", "0:19"))
+
+        self.app.clip_start.set("0:30")  # dalej niż koniec filmu
+        self.app.clip_end.set("")
+        self.app.download()
+        self.assertEqual(self.app.downloader.jobs, [])
+        self.assertIn("za daleko", self.app.clip_error.cget("text"))
+
+        self.app.clip_start.set("0:05")
+        self.app.clip_end.set("0:10")
+        self.app.download()
+        job = self.app.downloader.jobs[-1]
+        self.assertEqual(job.clip, (5, 10))
+        self.assertIn("fragment 0:05–0:10", self.app.rows[job.id].quality_text)
+        self.assertFalse(self.app.clip_var.get())  # nowy link = bez fragmentu
+
+    def test_no_clip_for_playlist(self):
+        self.app.url_var.set("https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG")
+        self.pump()
+        self.assertFalse(self.app.clip_row.winfo_manager())
+
+    def test_subtitles_and_loudnorm(self):
+        self.app._pick_format("mp4")
+        self.assertTrue(self.app.subs_switch.winfo_manager())
+        self.assertFalse(self.app.loud_switch.winfo_manager())
+        self.app.subs_var.set(True)
+        self.app.loud_var.set(True)
+        self.app._options_changed()
+        self.app.url_var.set("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+        self.app.download()
+        job = self.app.downloader.jobs[-1]
+        self.assertTrue(job.subtitles)
+        self.assertFalse(job.loudnorm)  # wideo: głośność bez zmian
+
+        self.app._pick_format("mp3")
+        self.assertFalse(self.app.subs_switch.winfo_manager())
+        self.assertTrue(self.app.loud_switch.winfo_manager())
+        self.app.url_var.set("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+        self.app.download()
+        job = self.app.downloader.jobs[-1]
+        self.assertTrue(job.loudnorm)
+        self.assertFalse(job.subtitles)
+
+        row = self.app.rows[job.id]
+        done = Path(self.tmp.name) / "Film.mp4"
+        done.write_bytes(b"x")
+        self.app.events.put(("job", job.id, {"state": "done", "files": [done],
+                                             "subtitles": [Path(self.tmp.name) / "Film.en.srt"],
+                                             "notes": []}))
+        self.pump()
+        self.assertIn("napisy EN", row.status.cget("text"))
 
 
 if __name__ == "__main__":
