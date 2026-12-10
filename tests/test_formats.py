@@ -81,7 +81,9 @@ class FormatsTest(unittest.TestCase):
         self.assertEqual(ours["outtmpl"]["default"], "%(title)s (0.30-1.15).%(ext)s")
         audio = build_options("mp3", "192", Path("."), clip=(90, None))
         self.assertEqual(list(audio["download_ranges"]({}, None)), [{"start_time": 90}])
-        self.assertFalse(audio["force_keyframes_at_cuts"])  # dźwięk i tak jest cięty dokładnie
+        self.assertTrue(audio["force_keyframes_at_cuts"])  # WebM z samym dźwiękiem bez tego zaczyna od 0:00
+        self.assertEqual(audio["external_downloader_args"], {"ffmpeg_o": ["-b:a", "320k"]})
+        self.assertNotIn("external_downloader_args", ours)
         self.assertEqual(audio["download_ranges"], ClipRange(90, None))
         # playlista: fragment nie ma sensu, pobieramy całe filmy
         playlist = build_options("mp3", "192", Path("."), playlist=True, clip=(30, 75))
@@ -95,11 +97,16 @@ class FormatsTest(unittest.TestCase):
         convert = [p for p in ours["postprocessors"] if p["key"] == "FFmpegSubtitlesConvertor"]
         self.assertEqual(convert, [p for p in theirs["postprocessors"] if p["key"] == "FFmpegSubtitlesConvertor"])
         self.assertEqual(convert[0]["format"], "srt")
-        for name in ("pl", "en", "en-US", "en-GB", "pl-PL"):
-            self.assertTrue(any(re.fullmatch(p, name) for p in ours["subtitleslangs"]), name)
-        for name in ("en-orig", "de", "plx", "live_chat"):
-            self.assertFalse(any(re.fullmatch(p, name) for p in ours["subtitleslangs"]), name)
-        self.assertEqual(subtitle_patterns(["de"]), [r"de(-(?!orig$)[A-Za-z]+)?"])
+        for name in ("pl", "en", "en-US", "en-GB", "pl-PL", "en-419"):
+            self.assertTrue(any(re.fullmatch(p, name, re.I) for p in ours["subtitleslangs"]), name)
+        for name in ("en-orig", "de", "plx", "live_chat", "pl-en", "en-de"):
+            self.assertFalse(any(re.fullmatch(p, name, re.I) for p in ours["subtitleslangs"]), name)
+        self.assertEqual(subtitle_patterns(["de"]), [r"de(-(?-i:[A-Z]{2})|-[0-9]{3})?"])
+        # tak samo jak wybiera yt-dlp (bez rozróżniania wielkości liter)
+        from yt_dlp.utils import orderedSet_from_options
+        available = ("pl-en", "pl-de", "en", "en-en", "en-de", "en-US", "en-orig", "pl")
+        self.assertEqual(list(orderedSet_from_options(ours["subtitleslangs"], {"all": available}, use_regex=True)),
+                         ["pl", "en", "en-US"])
         # bez przełącznika i dla dźwięku: żadnych napisów
         for options in (build_options("mp4", "720", Path(".")), build_options("mp3", "192", Path("."), subtitles=True)):
             self.assertNotIn("writesubtitles", options)

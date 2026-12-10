@@ -65,8 +65,13 @@ SUBTITLE_LANGS = ("pl", "en")
 
 
 def subtitle_patterns(langs: Sequence[str]) -> list[str]:
-    """„en” → wzór na en, en-US, en-GB…, ale nie en-orig (to samo co en, tylko bez poprawek)."""
-    return [rf"{lang}(-(?!orig$)[A-Za-z]+)?" for lang in langs]
+    """„en” → wzór na en, en-US, en-GB, es-419…
+
+    Bez „en-orig” i bez automatycznych tłumaczeń, które yt-dlp nazywa „pl-en” (polski z angielskiego):
+    YouTube szybko blokuje ich pobieranie (HTTP 429), a są słabej jakości.
+    """
+    # yt-dlp dopasowuje bez rozróżniania wielkości liter, więc region (wielkie litery) wymuszamy flagą (?-i:…)
+    return [rf"{lang}(-(?-i:[A-Z]{{2}})|-[0-9]{{3}})?" for lang in langs]
 
 
 class ClipRange:
@@ -136,8 +141,12 @@ def build_options(fmt: str, quality: Optional[str], folder: Path, *, playlist: b
 
     if clip:
         options["download_ranges"] = ClipRange(*clip)
-        # Film: cięcie co do klatki (krótkie przekodowanie), a nie od najbliższej klatki kluczowej.
-        options["force_keyframes_at_cuts"] = not spec.audio
+        # Cięcie dokładnie w podanym miejscu (krótkie przekodowanie). Bez tego ffmpeg zaczyna od najbliższej
+        # klatki kluczowej, a w dźwięku z YouTube (WebM) potrafi to być sam początek filmu.
+        options["force_keyframes_at_cuts"] = True
+        if spec.audio:
+            # Plik pośredni kodujemy z zapasem, żeby późniejsza konwersja do MP3/OGG nie traciła jakości.
+            options["external_downloader_args"] = {"ffmpeg_o": ["-b:a", "320k"]}
 
     if spec.audio:
         options["format"] = "bestaudio/best"
