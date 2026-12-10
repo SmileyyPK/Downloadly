@@ -154,3 +154,24 @@ def check_clip(start_text: str, end_text: str, duration: Optional[float]) -> tup
     if start == 0 and end is None:
         return None, "Wpisz początek albo koniec fragmentu."
     return (start, end), ""
+
+
+def human_views(views: Optional[int]) -> str:
+    """300 wyświetleń, 12 tys. wyświetleń, 1,2 mln wyświetleń, 3,4 mld wyświetleń."""
+    if views is None or views < 0:
+        return ""
+    for limit, unit in ((1_000_000_000, "mld"), (1_000_000, "mln"), (1_000, "tys.")):
+        if views >= limit:
+            value = views / limit
+            number = f"{value:.1f}".replace(".", ",").replace(",0", "") if value < 10 else str(int(value))
+            return f"{number} {unit} wyświetleń"
+    if views == 1:
+        return "1 wyświetlenie"
+    if views % 10 in (2, 3, 4) and views % 100 not in (12, 13, 14):
+        return f"{views} wyświetlenia"
+    return f"{views} wyświetleń"
+
+
+def subtitle_langs(files: list) -> list[str]:
+    """[„Film.en.srt”, „Film.pl.srt”] → ["EN", "PL"]."""
+    return [Path(Path(f).stem).suffix.lstrip(".").upper() for f in files if Path(Path(f).stem).suffix]

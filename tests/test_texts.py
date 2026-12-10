@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 from downloadly.texts import (check_clip, clip_label, display_path, films, friendly_error, human_size, human_speed,
-                              human_time, parse_time, shorten)
+                              human_time, human_views, parse_time, shorten, subtitle_langs)
 
 
 class TextsTest(unittest.TestCase):
@@ -63,6 +63,20 @@ class TextsTest(unittest.TestCase):
         self.assertIn("za daleko", check_clip("5:00", "", 200)[1])
         self.assertIn("za daleko", check_clip("0:10", "9:00", 200)[1])
         self.assertIsNone(check_clip("", "", 200)[0])
+
+    def test_views(self):
+        self.assertEqual(human_views(1), "1 wyświetlenie")
+        self.assertEqual(human_views(3), "3 wyświetlenia")
+        self.assertEqual(human_views(300), "300 wyświetleń")
+        self.assertEqual(human_views(12_400), "12 tys. wyświetleń")
+        self.assertEqual(human_views(1_234_567), "1,2 mln wyświetleń")
+        self.assertEqual(human_views(2_000_000), "2 mln wyświetleń")
+        self.assertEqual(human_views(15_000_000_000), "15 mld wyświetleń")
+        self.assertEqual(human_views(None), "")
+
+    def test_subtitle_langs(self):
+        self.assertEqual(subtitle_langs([Path("Film.en.srt"), Path("a/Film 2.pl-PL.srt"), Path("x.srt")]),
+                         ["EN", "PL-PL"])
 
 
 if __name__ == "__main__":
