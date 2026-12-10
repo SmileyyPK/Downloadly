@@ -13,13 +13,14 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog
 from typing import Optional
 
 import customtkinter as ctk
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME, REPO, __version__, updates
 from ..downloader import (CANCELLED, CONVERTING, DONE, DOWNLOADING, ERROR, FINISHED_STATES, QUEUED,
                           Downloader, Job, VideoInfo, fetch_info)
 from ..formats import FORMAT_KEYS, FORMATS
@@ -33,6 +34,7 @@ IS_MAC = sys.platform == "darwin"
 MOD_KEY = "Command" if IS_MAC else "Control"
 MOD_LABEL = "⌘" if IS_MAC else "Ctrl+"
 THUMB = (160, 90)
+UPDATE_EVERY_MS = 24 * 60 * 60 * 1000  # przy otwartym oknie sprawdzamy raz na dobę
 STEPS = {"ExtractAudio": "Konwersja do {fmt}…", "Merger": "Łączenie obrazu i dźwięku…",
          "VideoRemuxer": "Zapisywanie jako MP4…", "Metadata": "Dopisywanie tagów…",
          "EmbedThumbnail": "Dodawanie okładki…"}
@@ -228,6 +230,8 @@ class App(ctk.CTk):
         self.whole_var = tk.BooleanVar(value=False)
         self.compat_var = tk.BooleanVar(value=self.settings.compatible)
         self.tags_var = tk.BooleanVar(value=self.settings.tags)
+        self._update_release: Optional[updates.Release] = None
+        self._update_skipped = ""
 
         self._build()
         self._show_format(self.settings.format)
@@ -245,6 +249,8 @@ class App(ctk.CTk):
         if IS_MAC:
             self.createcommand("tk::mac::Quit", self.close)
         self.after(200, self._focus_entry)
+        if updates.auto_check_allowed():
+            self.after(3000, self._check_updates)
 
     # ---------- budowa okna ----------
 
@@ -254,8 +260,26 @@ class App(ctk.CTk):
         self._logo = st.icon_image(32)
         tk.Label(head, image=self._logo, bg=st.BG, bd=0).pack(side="left")
         st.label(head, APP_NAME, 20, st.TEXT, bold=True).pack(side="left", padx=(12, 0))
-        st.label(head, f"v{__version__}", 11, st.DIM, mono_font=True).pack(side="left", padx=(10, 0), pady=(5, 0))
-        st.label(head, "MP3 · MP4 · OGG · WAV z YouTube", 11, st.DIM, mono_font=True).pack(side="right")
+        # numer wersji: kliknięcie sprawdza aktualizacje
+        self.version_label = st.label(head, f"v{__version__}", 11, st.DIM, mono_font=True, cursor="hand2")
+        self.version_label.pack(side="left", padx=(10, 0), pady=(5, 0))
+        self.version_label.bind("<Button-1>", lambda _e: self._check_updates(manual=True))
+        self.version_label.bind("<Enter>", lambda _e: self.version_label.configure(fg=st.RED))
+        self.version_label.bind("<Leave>", lambda _e: self.version_label.configure(fg=st.DIM))
+        self.tagline = st.label(head, "MP3 · MP4 · OGG · WAV z YouTube", 11, st.DIM, mono_font=True)
+        self.tagline.pack(side="right")
+        # pigułka „nowa wersja” w miejscu podpisu: pokazywana dopiero, gdy GitHub ma nowsze wydanie
+        self.update_bar = ctk.CTkFrame(head, fg_color=st.RED_SOFT, border_width=1, border_color=st.RED_LINE,
+                                       corner_radius=15, bg_color=st.BG)
+        self.update_text = ctk.CTkLabel(self.update_bar, text="", font=st.ctk_font(11, mono_font=True),
+                                        text_color=st.TEXT, height=22)
+        self.update_text.pack(side="left", padx=(14, 8), pady=4)
+        ctk.CTkButton(self.update_bar, text="Pobierz", command=self._download_update, width=64, height=22,
+                      corner_radius=11, fg_color=st.RED, hover_color=st.RED_HOVER, text_color=st.INK,
+                      font=st.ctk_font(11, bold=True)).pack(side="left", pady=4)
+        ctk.CTkButton(self.update_bar, text="×", command=self._skip_update, width=22, height=22, corner_radius=11,
+                      fg_color="transparent", hover_color=st.PANEL2, text_color=st.MUTED,
+                      font=st.ctk_font(13, bold=True)).pack(side="left", padx=(4, 6), pady=4)
         tk.Frame(self, bg=st.LINE, height=1).pack(fill="x")
 
         footer = tk.Frame(self, bg=st.BG2)
@@ -276,6 +300,51 @@ class App(ctk.CTk):
         self._build_format(body)
         self._build_folder(body)
         self._build_queue(body)
+
+    # ---------- aktualizacje ----------
+
+    def _check_updates(self, manual: bool = False) -> None:
+        """Pyta GitHuba w tle; wynik odbiera pętla okna (tkinter nie lubi innych wątków)."""
+        if manual:
+            self.version_label.configure(text="sprawdzam…")
+        box: list = []
+        updates.check_in_background(REPO, APP_NAME, __version__, lambda found, error: box.append((found, error)))
+
+        def poll() -> None:
+            if not box:
+                self.after(300, poll)
+                return
+            found, error = box[0]
+            if found and (manual or found.version != self._update_skipped):
+                self._show_update(found)
+            if manual:
+                note = "jest nowa wersja" if found else (error or "masz najnowszą wersję")
+                self.version_label.configure(text=f"v{__version__} · {note}")
+                self.after(5000, lambda: self.version_label.configure(text=f"v{__version__}"))
+            else:
+                self.after(UPDATE_EVERY_MS, self._check_updates)
+
+        self.after(300, poll)
+
+    def _show_update(self, release: updates.Release) -> None:
+        self._update_release = release
+        self.update_text.configure(text=f"Nowa wersja {release.version}")
+        self.tagline.pack_forget()
+        self.update_bar.pack(side="right")
+
+    def _hide_update(self) -> None:
+        self.update_bar.pack_forget()
+        self.tagline.pack(side="right")
+
+    def _download_update(self) -> None:
+        if self._update_release:
+            webbrowser.open(self._update_release.download_url)
+        self._hide_update()
+
+    def _skip_update(self) -> None:
+        if self._update_release:
+            self._update_skipped = self._update_release.version
+        self._hide_update()
 
     def _build_link(self, body: tk.Frame) -> None:
         frame, _ = st.section_label(body, "01", "LINK Z YOUTUBE")
