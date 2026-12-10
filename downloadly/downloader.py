@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from .formats import build_options
+from .formats import SUBTITLE_LANGS, build_options
 from .texts import friendly_error
 
 # Stany zadania
@@ -35,10 +35,16 @@ class Job:
     playlist: bool = False
     compatible: bool = True
     tags: bool = True
+    clip: Optional[tuple] = None          # (start, koniec albo None) w sekundach
+    subtitles: bool = False               # napisy .srt obok MP4
+    sub_langs: tuple = SUBTITLE_LANGS
+    loudnorm: bool = False                # wyrównanie głośności dźwięku
     title: str = ""
     id: int = field(default_factory=lambda: next(_ids))
     state: str = QUEUED
     files: list = field(default_factory=list)
+    subtitle_files: list = field(default_factory=list)
+    notes: list = field(default_factory=list)  # np. „napisy niedostępne”
     error: str = ""
     cancel: threading.Event = field(default_factory=threading.Event, repr=False)
 
@@ -51,6 +57,26 @@ class VideoInfo:
     thumbnail: Optional[bytes] = None
     is_playlist: bool = False
     count: int = 0
+
+
+@dataclass
+class SearchResult:
+    video_id: str
+    title: str
+    channel: str = ""
+    duration: Optional[float] = None
+    views: Optional[int] = None
+
+    @property
+    def url(self) -> str:
+        return f"https://www.youtube.com/watch?v={self.video_id}"
+
+    @property
+    def thumbnail(self) -> str:
+        return f"https://i.ytimg.com/vi/{self.video_id}/mqdefault.jpg"
+
+
+SUBTITLE_EXTS = (".vtt", ".srt", ".ass", ".ttml", ".srv1", ".srv2", ".srv3", ".json3")
 
 
 class Cancelled(Exception):
@@ -85,6 +111,20 @@ def _tool_options() -> dict:
     from .tools import ydl_tool_options
 
     return ydl_tool_options()
+
+
+def _share_ffmpeg_location(tools: dict) -> None:
+    """Pobieranie fragmentu sprawdza ffmpeg bez opcji `ffmpeg_location` (yt-dlp czyta wtedy ContextVar,
+    który ustawia tylko jego wiersz poleceń). Ustawiamy go sami w wątku, który pobiera."""
+    location = tools.get("ffmpeg_location")
+    if not location:
+        return
+    try:
+        from yt_dlp.postprocessor.ffmpeg import FFmpegPostProcessor
+
+        FFmpegPostProcessor._ffmpeg_location.set(location)
+    except Exception:
+        pass
 
 
 def fetch_info(url: str, playlist: bool, thumbnail_url: Optional[str] = None, *,
@@ -122,6 +162,46 @@ def fetch_info(url: str, playlist: bool, thumbnail_url: Optional[str] = None, *,
         raise RuntimeError(friendly_error(str(exc))) from None
     except Exception as exc:  # DownloadError, ExtractorError, sieć…
         raise RuntimeError(friendly_error(str(exc) or logger.last_error)) from None
+
+
+def search(query: str, count: int = 12, *, ydl_class=None,
+           tool_options: Optional[dict] = None) -> list[SearchResult]:
+    """Wyniki wyszukiwania na YouTube (`ytsearchN:`) bez pobierania filmów. Rzuca RuntimeError po polsku."""
+    query = " ".join((query or "").split())
+    if not query:
+        return []
+    ydl_class = ydl_class or _ydl_class()
+    logger = _Logger()
+    options = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": True,
+               "logger": logger, **(tool_options if tool_options is not None else _tool_options())}
+    try:
+        with ydl_class(options) as ydl:
+            info = ydl.extract_info(f"ytsearch{count}:{query}", download=False)
+    except Exception as exc:
+        raise RuntimeError(friendly_error(str(exc) or logger.last_error)) from None
+    results = []
+    for entry in (info or {}).get("entries") or []:
+        video_id = (entry or {}).get("id") or ""
+        if len(video_id) != 11 or entry.get("live_status") in ("is_live", "is_upcoming"):
+            continue
+        results.append(SearchResult(video_id=video_id, title=entry.get("title") or video_id,
+                                    channel=entry.get("channel") or entry.get("uploader") or "",
+                                    duration=entry.get("duration"), views=entry.get("view_count")))
+    return results
+
+
+def fetch_thumbnails(urls: list, callback: Callable[[int, bytes], None], stop: Optional[threading.Event] = None,
+                     *, ydl_class=None) -> None:
+    """Pobiera miniatury po kolei i oddaje je przez callback(indeks, bajty); błędy pomija."""
+    ydl_class = ydl_class or _ydl_class()
+    with ydl_class({"quiet": True, "no_warnings": True, "logger": _Logger()}) as ydl:
+        for index, url in enumerate(urls):
+            if stop is not None and stop.is_set():
+                return
+            try:
+                callback(index, ydl.urlopen(url).read())
+            except Exception:
+                continue
 
 
 class Downloader:
@@ -172,6 +252,8 @@ class Downloader:
         """Pobiera jedno zadanie (w bieżącym wątku) i zgłasza postęp."""
         ydl_class = self._ydl_class or _ydl_class()
         tools = self._tool_options if self._tool_options is not None else _tool_options()
+        if job.clip:
+            _share_ffmpeg_location(tools)
         logger = _Logger()
         seen: set[str] = set()     # pliki tymczasowe do sprzątnięcia po anulowaniu
         last = {"fraction": -1.0}
@@ -186,6 +268,8 @@ class Downloader:
             for key in ("tmpfilename", "filename"):
                 if d.get(key):
                     seen.add(d[key])
+            if str(d.get("filename") or "").lower().endswith(SUBTITLE_EXTS):
+                return  # napisy to osobny mały plik, nie mieszamy ich do paska postępu
             if not job.title and info.get("title"):
                 job.title = info["title"]
                 self.notify(job.id, {"title": job.title})
@@ -215,28 +299,47 @@ class Downloader:
         def postprocess(d: dict) -> None:
             check_cancel()
             if d.get("status") == "started" and d.get("postprocessor") in (
-                    "ExtractAudio", "Merger", "VideoRemuxer", "EmbedThumbnail", "Metadata"):
-                self.notify(job.id, {"state": CONVERTING, "step": d.get("postprocessor")})
+                    "ExtractAudio", "Merger", "VideoRemuxer", "EmbedThumbnail", "Metadata", "SubtitlesConvertor"):
+                step = d.get("postprocessor")
+                if step == "ExtractAudio" and job.loudnorm:
+                    step = "Loudnorm"
+                self.notify(job.id, {"state": CONVERTING, "step": step})
 
         def finished_file(path: str) -> None:
             job.files.append(Path(path))
 
-        options = build_options(job.fmt, job.quality, job.folder, playlist=job.playlist,
-                                compatible=job.compatible, tags=job.tags)
-        options.update(tools)
-        options.update({"logger": logger, "progress_hooks": [progress],
-                        "postprocessor_hooks": [postprocess], "post_hooks": [finished_file]})
+        def attempt(subtitles: bool) -> int:
+            options = build_options(job.fmt, job.quality, job.folder, playlist=job.playlist,
+                                    compatible=job.compatible, tags=job.tags, clip=job.clip,
+                                    subtitles=subtitles, sub_langs=job.sub_langs, loudnorm=job.loudnorm)
+            options.update(tools)
+            options.update({"logger": logger, "progress_hooks": [progress],
+                            "postprocessor_hooks": [postprocess], "post_hooks": [finished_file]})
+            with ydl_class(options) as ydl:
+                return ydl.download([job.url])
 
         job.state = DOWNLOADING
         self.notify(job.id, {"state": DOWNLOADING, "progress": 0.0})
         try:
-            with ydl_class(options) as ydl:
-                code = ydl.download([job.url])
+            try:
+                code = attempt(job.subtitles)
+            except Exception as exc:
+                # YouTube często odmawia samych napisów (np. HTTP 429). Wtedy film pobieramy bez nich.
+                if not (job.subtitles and "subtitles" in str(exc).lower()) or job.cancel.is_set():
+                    raise
+                job.notes.append("napisy niedostępne")
+                logger.last_error = ""
+                code = attempt(False)
             check_cancel()
             if job.files:
                 job.state = DONE
+                if job.subtitles:
+                    job.subtitle_files = find_subtitles(job.files)
+                    if not job.subtitle_files and not job.notes:
+                        job.notes.append("brak napisów PL/EN")
                 self.notify(job.id, {"state": DONE, "progress": 1.0, "files": list(job.files),
-                                     "partial": bool(code)})
+                                     "partial": bool(code), "subtitles": list(job.subtitle_files),
+                                     "notes": list(job.notes)})
             else:
                 raise RuntimeError(logger.last_error or "Nic nie zostało pobrane.")
         except Cancelled:
@@ -256,6 +359,8 @@ class Downloader:
             stem = Path(path.name.removesuffix(".part").removesuffix(".ytdl")).stem
             base = re.sub(r"\.f[\w-]+$", "", stem)  # „Film.f137.mp4.part” → „Film”
             leftovers = [path, Path(name + ".part"), Path(name + ".ytdl")]
+            if path.suffix.lower() in SUBTITLE_EXTS:  # „Film.en.vtt” mógł już stać się „Film.en.srt”
+                leftovers.append(path.with_suffix(".srt"))
             leftovers += [path.with_name(base + ext) for ext in (".jpg", ".webp", ".png")]  # miniatura
             for candidate in leftovers:
                 try:
@@ -265,3 +370,14 @@ class Downloader:
                     pass
         job.state = CANCELLED
         self.notify(job.id, {"state": CANCELLED})
+
+
+def find_subtitles(files: list) -> list[Path]:
+    """Pliki .srt leżące obok pobranych plików, np. „Film.en.srt” przy „Film.mp4”."""
+    found: list[Path] = []
+    for file in files:
+        path = Path(file)
+        for candidate in sorted(path.parent.glob("*.srt")):
+            if candidate.name.startswith(path.stem + ".") and candidate not in found:
+                found.append(candidate)
+    return found
