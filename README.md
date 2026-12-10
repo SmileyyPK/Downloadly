@@ -68,6 +68,7 @@ niczego nie trzeba instalować. Linki dodajesz jeden za drugim, a pobierają si�
 | 🖼️ | **Okładka i tagi** | w MP3, MP4 i OGG zapisuje miniaturę jako okładkę, tytuł, wykonawcę i rozdziały |
 | 🎬 | **Zgodne MP4** | domyślnie H.264 + AAC zamiast AV1/VP9, więc film otworzy się w QuickTime, Windows Media i na telewizorze |
 | 🇵🇱 | **Błędy po polsku** | „To film prywatny”, „Film z ograniczeniem wiekowym”, „Brak połączenia z internetem”… |
+| 🔔 | **Powiadomienie o aktualizacji** | Przy starcie sprawdza na GitHubie, czy jest nowa wersja (a z nią nowy yt-dlp). Gdy jest, w nagłówku pojawia się przycisk **Pobierz**. Kliknij numer wersji, by sprawdzić od razu. |
 | 🌑 | **Czarno-czerwony wygląd** | jak na stronie [smileyypk.github.io](https://smileyypk.github.io) |
 
 ## 📥 Pobierz
@@ -155,8 +156,9 @@ Windows `%APPDATA%\Downloadly\settings.json`.
 
 ## Prywatność i bezpieczeństwo
 
-- 🌐 **Łączy się tylko z YouTube**: po informacje o filmie, miniaturę i sam plik. Żadnych kont,
-  statystyk ani własnych serwerów.
+- 🌐 **Łączy się z YouTube** po informacje o filmie, miniaturę i sam plik, a z `api.github.com` tylko po to,
+  by sprawdzić, czy jest nowa wersja aplikacji (bez żadnych Twoich danych). Żadnych kont, statystyk ani
+  własnych serwerów. Automatyczne sprawdzanie aktualizacji wyłączysz zmienną `SMILEYY_NO_UPDATE_CHECK=1`.
 - 🔐 **Bez logowania.** Aplikacja nie prosi o hasło ani ciasteczka z przeglądarki. Filmów prywatnych,
   dla członków kanału i z ograniczeniem wiekowym nie pobierze.
 - 💻 **Konwersja lokalnie.** ffmpeg działa na Twoim komputerze, pliki nigdzie nie są wysyłane.
@@ -178,7 +180,8 @@ czasie albo w sieciach firmowych i VPN. Odczekaj kilka minut albo spróbuj z inn
 <summary><b>Pobieranie nagle przestało działać dla wszystkich filmów</b></summary>
 
 YouTube co jakiś czas zmienia stronę, a yt-dlp musi się do tego dostosować. Pobierz najnowszą wersję
-Downloadly ze strony: każde wydanie ma najnowszy yt-dlp. Wersję yt-dlp widać w stopce okna.
+Downloadly: każde wydanie ma najnowszy yt-dlp. Gdy jest nowsza, w nagłówku okna pojawia się przycisk
+**Pobierz** (kliknięcie numeru wersji sprawdza od razu). Wersję yt-dlp widać w stopce okna.
 </details>
 
 <details>
@@ -229,7 +232,7 @@ python -m unittest -v                          # testy
 
 `requirements.txt` instaluje też ffmpeg (`imageio-ffmpeg`) i deno (`deno`) dla Twojego systemu.
 
-**Testy (37)** nie potrzebują internetu:
+**Testy (45)** nie potrzebują internetu:
 
 - **linki:** wszystkie rodzaje adresów YouTube, tekst dookoła linku, playlisty, listy „Mix”,
   odrzucanie podróbek (`evil-youtube.com`, `youtube.com.evil.pl`);
@@ -269,6 +272,7 @@ downloadly/
 ├── selftest.py     // klip z ffmpeg + lokalny serwer: test pobierania bez internetu
 ├── settings.py     // ustawienia w JSON
 ├── texts.py        // rozmiary, czasy, odmiana, błędy yt-dlp po polsku
+├── updates.py      // sprawdzanie aktualizacji (GitHub Releases)
 ├── gui/
 │   ├── app.py      // okno: link, podgląd, format, folder, lista pobieranych
 │   ├── style.py    // kolory, przyciski, przełączniki w stylu strony
@@ -292,6 +296,10 @@ dostępu do sieci i dysku. Bez deno zostają tylko nieliczne formaty.
 **Wątki.** Okno (Tk) działa w jednym wątku. Pobieranie idzie w osobnym wątku, który zgłasza postęp
 przez kolejkę, a okno odczytuje ją co 80 ms. Anulowanie ustawia flagę, a najbliższy sygnał postępu
 z yt-dlp przerywa pobieranie i usuwa pliki `.part` oraz pobraną miniaturę.
+
+**Aktualizacje.** `updates.py` w osobnym wątku pobiera `releases/latest` z API GitHuba, porównuje numer wersji
+z tagiem, z którego zbudowano aplikację, i wybiera plik dla Twojego systemu. Uruchomione ze źródeł Downloadly
+sprawdza aktualizacje tylko po kliknięciu numeru wersji.
 
 ## Wydawanie nowej wersji
 
