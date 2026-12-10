@@ -7,3 +7,4 @@ venv/
 *.log
 build/
 dist/
+downloadly/_build_version.py

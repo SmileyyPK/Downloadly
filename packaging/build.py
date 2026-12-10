@@ -99,6 +99,8 @@ def main() -> None:
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.rmtree(ROOT / "build", ignore_errors=True)
     UPLOAD.mkdir(parents=True)
+    # wersja z tagu trafia do aplikacji (okno i sprawdzanie aktualizacji)
+    (ROOT / "downloadly" / "_build_version.py").write_text(f'VERSION = "{version()}"\n', encoding="utf-8")
     bundle_tools()
 
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",

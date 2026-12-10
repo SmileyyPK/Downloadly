@@ -33,11 +33,16 @@ def smoke_test() -> None:
         import yt_dlp_ejs
         from yt_dlp.version import __version__ as ytdlp
 
+        import certifi
+
         import downloadly.gui.app  # noqa: F401
+        import downloadly.updates  # noqa: F401
         from downloadly import __version__, selftest, tools
         from downloadly.gui.style import ASSETS
         from downloadly.gui.tk_fonts import FONT_DIR, load_fonts
 
+        if not Path(certifi.where()).is_file():
+            raise SystemExit("Brak certyfikatów certifi (sprawdzanie aktualizacji)")
         fonts = sorted(FONT_DIR.glob("*.ttf"))
         missing = [name for name in ("icon-32.png", "icon-64.png", "icon.ico") if not (ASSETS / name).is_file()]
         if len(fonts) < 4 or missing:
