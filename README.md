@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Filmy i muzyka z YouTube jako MP3, MP4, OGG albo WAV, na macOS i Windows.</b><br>
-  Wklejasz link, wybierasz format i jakość, klikasz Pobierz. Konwersja dzieje się na Twoim komputerze.
+  Wklejasz link albo wpisujesz, czego szukasz, wybierasz format i jakość, klikasz Pobierz.<br>
+  Całość albo tylko fragment, z napisami .srt i wyrównaną głośnością. Konwersja dzieje się na Twoim komputerze.
 </p>
 
 <p align="center">
@@ -35,6 +36,13 @@
 | **OGG** | dźwięk w otwartym formacie Vorbis (gry, Linux, Firefox) | 256 · **192** · 128 kb/s |
 | **WAV** | dźwięk bez kompresji do montażu i programów muzycznych | bez strat (ok. 10 MB na minutę) |
 
+| Dodatek | Jak włączyć | Dla |
+|---|---|:---:|
+| 🔎 **Wyszukiwanie bez linku** | wpisz np. `lofi hip hop` i naciśnij ↵ → wybierz film z listy | wszystkie |
+| ✂️ **Tylko fragment** (od–do) | przełącznik pod podglądem, np. od `1:05` do `1:45` | wszystkie |
+| 💬 **Napisy .srt obok filmu** | przełącznik **Napisy .srt (PL, EN)** | MP4 |
+| 🔊 **Wyrównanie głośności** | przełącznik **Wyrównaj głośność** (-14 LUFS) | MP3 · OGG · WAV |
+
 Wszystko w jednym pliku do pobrania: ffmpeg (konwersja) i deno (potrzebne do YouTube) są już w środku,
 niczego nie trzeba instalować. Linki dodajesz jeden za drugim, a pobierają się po kolei.
 
@@ -59,6 +67,10 @@ niczego nie trzeba instalować. Linki dodajesz jeden za drugim, a pobierają si�
 | | Funkcja | Opis |
 |:---:|---|---|
 | 🎵 | **4 formaty** | MP3, MP4, OGG i WAV, każdy z wyborem jakości |
+| 🔎 | **Wyszukiwanie bez linku** | wpisz, czego szukasz (np. „lofi hip hop”), a pojawi się lista 12 wyników z miniaturą, kanałem, długością i liczbą wyświetleń |
+| ✂️ | **Fragment od–do** | tylko refren albo jedna scena zamiast całego filmu; pobiera się tylko ten kawałek, cięty co do klatki |
+| 💬 | **Napisy .srt** | przy MP4 zapisuje obok filmu napisy `Tytuł.pl.srt` / `Tytuł.en.srt` (najpierw od autora, potem automatyczne) |
+| 🔊 | **Wyrównanie głośności** | MP3, OGG i WAV z filtrem ffmpeg `loudnorm` do -14 LUFS, więc utwory z różnych kanałów grają równo głośno |
 | 👀 | **Podgląd przed pobraniem** | miniatura, tytuł, kanał i długość filmu od razu po wklejeniu linku |
 | 📋 | **Link sam się wkleja** | wracasz do okna z linkiem z YouTube w schowku, a pole jest puste? Link jest już wpisany |
 | 🔗 | **Każdy rodzaj linku** | `youtube.com/watch`, `youtu.be`, Shorts, YouTube Music, transmisje po zakończeniu, playlisty |
@@ -102,6 +114,7 @@ W stopce okna zobaczysz zieloną kropkę i `yt-dlp … · ffmpeg ✓ · deno ✓
 ## Jak używać
 
 1. Skopiuj link do filmu (pasek adresu w przeglądarce albo **Udostępnij → Kopiuj link** w aplikacji YouTube).
+   Nie masz linku? Wpisz w pole, czego szukasz, i przejdź do [wyszukiwania](#wyszukiwanie-bez-linku).
 2. Wróć do Downloadly. Link wklei się sam; jeśli nie, kliknij **Wklej** albo naciśnij ⌘V / Ctrl+V.
 3. Po chwili pojawi się podgląd: miniatura, tytuł, kanał i długość.
 4. Wybierz **format** i **jakość** (zostają zapamiętane na następny raz).
@@ -126,11 +139,46 @@ są traktowane jak zwykły film, bo YouTube tworzy je bez końca.
 
 Plik, który już jest w folderze, nie jest pobierany drugi raz.
 
+### Wyszukiwanie bez linku
+
+Wpisz w pole tekst zamiast linku, np. `lofi hip hop`, i naciśnij **↵** (albo **Pobierz**). Otworzy się
+okno z 12 pierwszymi wynikami z YouTube: miniatura, tytuł, kanał, długość i liczba wyświetleń.
+Kliknij film (albo wybierz go **↑ ↓** i **↵**), a jego link trafi do pola i pojawi się zwykły podgląd.
+Transmisje na żywo są pomijane. **Esc** zamyka okno wyników.
+
+### Tylko fragment
+
+Pod podglądem pojedynczego filmu włącz **Tylko fragment** i wpisz początek i koniec, np. od `1:05`
+do `1:45`. Czas wpisujesz jako `m:ss`, `h:mm:ss` albo w sekundach (`90`); puste „do” oznacza koniec
+filmu. Pobiera się tylko ten kawałek (yt-dlp `--download-sections`), a ffmpeg tnie go dokładnie
+w podanym miejscu, nie od najbliższej klatki kluczowej. Plik dostaje dopisek z czasem, np.
+`Tytuł (1.05-1.45).mp3`, więc nie nadpisze całego utworu. Fragment działa ze wszystkimi formatami,
+ale nie z całą playlistą. Zły czas (koniec przed początkiem, poza długością filmu) jest pokazany
+pod polami, zanim cokolwiek się pobierze.
+
+### Napisy .srt (MP4)
+
+Przy MP4 włącz **Napisy .srt (PL, EN)**. Obok filmu pojawią się pliki `Tytuł.pl.srt` i `Tytuł.en.srt`,
+które otworzy VLC, IINA, telewizor i każdy program do montażu. Pierwszeństwo mają
+napisy dodane przez autora; gdy ich nie ma, Downloadly bierze automatyczne napisy YouTube w tym języku.
+Automatycznych tłumaczeń (np. polski z angielskiego) nie pobiera, bo są słabe, a YouTube szybko je
+blokuje. Na liście zobaczysz `Gotowe · 12,3 MB · napisy EN, PL`, a gdy filmu nie ma w tych językach:
+`brak napisów PL/EN`. Inne języki ustawisz w pliku ustawień (`"sub_langs": ["pl", "en", "de"]`).
+
+### Wyrównanie głośności (MP3, OGG, WAV)
+
+**Wyrównaj głośność** przepuszcza dźwięk przez filtr ffmpeg
+`loudnorm=I=-14:TP=-1.5:LRA=11`: średnia głośność -14 LUFS (jak w serwisach streamingowych),
+szczyty najwyżej -1,5 dBTP. Cichy wywiad i głośny teledysk zagrają potem na tym samym poziomie,
+bez kręcenia gałką między utworami. Filtr działa w tym samym przebiegu co konwersja, więc nie wydłuża
+pobierania i nie dodaje kolejnej straty jakości.
+
 ## Skróty klawiszowe
 
 | Akcja | macOS | Windows |
 |---|:---:|:---:|
-| Pobierz | **↵** lub **⌘↵** | **Enter** lub **Ctrl+Enter** |
+| Pobierz (albo szukaj, gdy w polu jest tekst) | **↵** lub **⌘↵** | **Enter** lub **Ctrl+Enter** |
+| Wyniki wyszukiwania: wybór / otwórz / zamknij | **↑ ↓** · **↵** · **Esc** | **↑ ↓** · **Enter** · **Esc** |
 | Format MP3 / MP4 / OGG / WAV | **⌘1** – **⌘4** | **Ctrl+1** – **Ctrl+4** |
 | Zmień folder | **⌘O** | **Ctrl+O** |
 | Przejdź do pola z linkiem | **⌘L** | **Ctrl+L** |
@@ -146,7 +194,11 @@ Wszystko ustawiasz w oknie, a Downloadly zapamiętuje to od razu:
 | Jakość | MP3/OGG 192 kb/s, MP4 1080p | osobno dla każdego formatu |
 | Okładka i tagi | włączone | miniatura jako okładka, tytuł, wykonawca, rozdziały (nie dotyczy WAV) |
 | Zgodne MP4 (H.264 + AAC) | włączone | wyłącz, gdy chcesz 1440p/4K: YouTube daje je tylko w VP9/AV1 |
+| Napisy .srt (MP4) | wyłączone | napisy obok filmu; języki z `sub_langs` w pliku ustawień (domyślnie `["pl", "en"]`) |
+| Wyrównaj głośność (MP3/OGG/WAV) | wyłączone | `loudnorm` do -14 LUFS przy konwersji |
 | Folder | Pobrane | **Zmień…** wybiera inny, **Otwórz** pokazuje go w Finderze/Eksploratorze |
+
+Fragment od–do nie jest zapamiętywany: dotyczy jednego filmu i znika po kliknięciu **Pobierz**.
 
 Plik ustawień: macOS `~/Library/Application Support/Downloadly/settings.json`,
 Windows `%APPDATA%\Downloadly\settings.json`.
@@ -182,6 +234,23 @@ czasie albo w sieciach firmowych i VPN. Odczekaj kilka minut albo spróbuj z inn
 YouTube co jakiś czas zmienia stronę, a yt-dlp musi się do tego dostosować. Pobierz najnowszą wersję
 Downloadly: każde wydanie ma najnowszy yt-dlp. Gdy jest nowsza, w nagłówku okna pojawia się przycisk
 **Pobierz** (kliknięcie numeru wersji sprawdza od razu). Wersję yt-dlp widać w stopce okna.
+</details>
+
+<details>
+<summary><b>„napisy niedostępne” albo „brak napisów PL/EN”</b></summary>
+
+**brak napisów PL/EN**: film nie ma napisów (ani automatycznych) w tych językach. **napisy niedostępne**:
+YouTube odmówił samych napisów (zwykle „HTTP 429: Too Many Requests” po wielu pobraniach). Film i tak
+się pobiera, tylko bez `.srt`. Za kilka minut wklej ten sam link jeszcze raz: gotowy film zostanie
+pominięty, a dociągną się same napisy.
+</details>
+
+<details>
+<summary><b>Fragment trwa dłużej, niż wpisałem</b></summary>
+
+Sprawdź, czy koniec nie wychodzi poza długość filmu (wtedy pole pokaże błąd). Przy bardzo długich
+transmisjach po zakończeniu YouTube czasem podaje długość w przybliżeniu; pobrany kawałek może się
+różnić o sekundę.
 </details>
 
 <details>
@@ -232,17 +301,21 @@ python -m unittest -v                          # testy
 
 `requirements.txt` instaluje też ffmpeg (`imageio-ffmpeg`) i deno (`deno`) dla Twojego systemu.
 
-**Testy (45)** nie potrzebują internetu:
+**Testy (70)** nie potrzebują internetu:
 
 - **linki:** wszystkie rodzaje adresów YouTube, tekst dookoła linku, playlisty, listy „Mix”,
   odrzucanie podróbek (`evil-youtube.com`, `youtube.com.evil.pl`);
-- **formaty:** opcje dla yt-dlp porównane z tymi, które yt-dlp sam buduje z poleceń w terminalu;
+- **formaty:** opcje dla yt-dlp porównane z tymi, które yt-dlp sam buduje z poleceń w terminalu
+  (także `--download-sections`, `--write-subs --convert-subs srt`, `--postprocessor-args` z `loudnorm`);
+  wybór języków napisów sprawdzony funkcją yt-dlp, bez tłumaczeń `pl-en`;
 - **pobieranie:** postęp (także dla obrazu i dźwięku osobno), błędy po polsku, anulowanie ze sprzątaniem
-  plików, kolejka;
+  plików (również napisów), kolejka, napisy obok filmu, ponowienie bez napisów po HTTP 429, wyszukiwanie;
 - **prawdziwa konwersja:** ffmpeg robi klip, lokalny serwer HTTP go udostępnia, a yt-dlp pobiera go
-  i zapisuje jako MP3, MP4, OGG i WAV;
-- **okno:** podgląd, wybór formatu i jakości, kolejka, ponawianie, anulowanie, playlisty, zamykanie;
-- **ustawienia i teksty:** zapis i odczyt, uszkodzony plik, rozmiary, czasy, odmiana „film/filmy/filmów”.
+  i zapisuje jako MP3, MP4, OGG i WAV; fragment 0:01–0:03 ma mieć 2 s, także z `loudnorm`;
+- **okno:** podgląd, wybór formatu i jakości, kolejka, ponawianie, anulowanie, playlisty, zamykanie,
+  wyszukiwanie z wyborem wyniku, fragment od–do z błędami w polach, przełączniki napisów i głośności;
+- **ustawienia i teksty:** zapis i odczyt, uszkodzony plik, rozmiary, czasy, odczyt `m:ss`,
+  odmiana „film/filmy/filmów” i „wyświetlenia/wyświetleń”.
 
 **Wersja do pobrania:**
 
@@ -252,7 +325,7 @@ python packaging/build.py          # dist/upload/Downloadly-macOS-AppleSilicon.z
 ```
 
 Budowanie kończy się testem spakowanej aplikacji: sprawdza czcionki, ikony, ffmpeg i deno w paczce
-oraz konwertuje klip do MP3 i MP4. Test z prawdziwym YouTube:
+oraz konwertuje klip do MP3 i MP4, a potem tnie z niego 2-sekundowy fragment z `loudnorm`. Test z prawdziwym YouTube:
 
 ```bash
 SMOKE_TEST=1 SMOKE_TEST_URL="https://www.youtube.com/watch?v=jNQXAC9IVRw" \
@@ -266,15 +339,15 @@ SMOKE_TEST=1 SMOKE_TEST_URL="https://www.youtube.com/watch?v=jNQXAC9IVRw" \
 ```
 downloadly/
 ├── links.py        // rozpoznaje linki YouTube (film, Shorts, playlista) i odrzuca podróbki
-├── formats.py      // MP3/MP4/OGG/WAV + jakość → opcje i postprocesory yt-dlp
-├── downloader.py   // kolejka w wątku w tle, postęp, anulowanie ze sprzątaniem, podgląd filmu
+├── formats.py      // MP3/MP4/OGG/WAV + jakość, fragment, napisy, loudnorm → opcje yt-dlp
+├── downloader.py   // kolejka w wątku w tle, postęp, anulowanie ze sprzątaniem, podgląd, wyszukiwanie
 ├── tools.py        // gdzie są ffmpeg i deno (w paczce albo z pakietów pip)
 ├── selftest.py     // klip z ffmpeg + lokalny serwer: test pobierania bez internetu
 ├── settings.py     // ustawienia w JSON
-├── texts.py        // rozmiary, czasy, odmiana, błędy yt-dlp po polsku
+├── texts.py        // rozmiary, czasy (także odczyt m:ss), odmiana, błędy yt-dlp po polsku
 ├── updates.py      // sprawdzanie aktualizacji (GitHub Releases)
 ├── gui/
-│   ├── app.py      // okno: link, podgląd, format, folder, lista pobieranych
+│   ├── app.py      // okno: link/wyszukiwanie, podgląd z fragmentem, format, folder, lista; okno wyników
 │   ├── style.py    // kolory, przyciski, przełączniki w stylu strony
 │   └── tk_fonts.py // Space Grotesk i JetBrains Mono tylko dla tego procesu
 └── assets/         // ikony i czcionki
@@ -288,6 +361,20 @@ i pobiera najlepszy pasujący. Dla dźwięku bierze najlepszą ścieżkę audio,
 MP3, Vorbis (OGG) albo WAV. Dla MP4 pobiera osobno obraz i dźwięk, a ffmpeg skleja je w jeden plik;
 „Zgodne MP4” ustawia kolejność wyboru `vcodec:h264, res:1080, acodec:aac`. Opcje są takie same jak
 z poleceń `yt-dlp -x --audio-format mp3 --embed-metadata --embed-thumbnail …`, co sprawdzają testy.
+
+**Fragment.** Pole „od–do” zamienia się na `download_ranges` yt-dlp. Pobieranie idzie wtedy przez
+ffmpeg (`-ss`/`-t`), który czyta z YouTube tylko potrzebny kawałek. `force_keyframes_at_cuts` tnie
+dokładnie: bez tego ścieżka dźwiękowa WebM zaczynała się od 0:00, bo ffmpeg cofał się do początku
+klastra. Plik pośredni dźwięku jest kodowany w 320 kb/s, żeby późniejsza konwersja nie traciła jakości.
+
+**Wyszukiwanie.** `ytsearch12:<tekst>` z `extract_flat` zwraca listę filmów bez wchodzenia na każdy
+z nich (jedno zapytanie). Miniatury dociągają się po kolei w tle, gdy okno wyników jest już otwarte.
+
+**Napisy i głośność.** Napisy to `writesubtitles` + `writeautomaticsub` z językami jako wzorami
+(`en`, `en-US`, ale nie `en-orig` ani tłumaczenia `pl-en`) i konwersja do SRT przez ffmpeg. Gdy YouTube
+odmówi napisów, pobieranie rusza od nowa bez nich (napisy idą przed filmem, więc nic nie pobiera się dwa razy). Głośność to argumenty
+`-af loudnorm=… -ar 48000` dla postprocesora `ExtractAudio` (jednoprzebiegowy loudnorm oddaje 192 kHz,
+więc wracamy do 48 kHz).
 
 **Dlaczego deno.** YouTube zabezpiecza adresy plików zagadkami w JavaScripcie. yt-dlp rozwiązuje je
 skryptem [yt-dlp-ejs](https://github.com/yt-dlp/ejs), który uruchamia w [deno](https://deno.com) bez
