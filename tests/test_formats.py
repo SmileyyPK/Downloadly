@@ -3,7 +3,10 @@ from pathlib import Path
 
 import yt_dlp
 
-from downloadly.formats import FORMATS, build_options, output_template, quality_or_default
+import re
+
+from downloadly.formats import (FORMATS, LOUDNORM_ARGS, ClipRange, build_options, output_template,
+                                 quality_or_default, subtitle_patterns)
 
 
 def cli(*args):
@@ -67,6 +70,48 @@ class FormatsTest(unittest.TestCase):
         self.assertEqual(quality_or_default("mp3", "999"), "192")
         self.assertEqual(quality_or_default("mp4", "720"), "720")
         self.assertEqual(quality_or_default("wav", "720"), "")
+
+    def test_clip(self):
+        ours = build_options("mp4", "720", Path("."), clip=(30, 75))
+        theirs = cli("--download-sections", "*0:30-1:15", "--force-keyframes-at-cuts")
+        section = list(ours["download_ranges"]({}, None))
+        self.assertEqual(section, list(theirs["download_ranges"]({}, None)))
+        self.assertEqual(section, [{"start_time": 30, "end_time": 75}])
+        self.assertTrue(ours["force_keyframes_at_cuts"])
+        self.assertEqual(ours["outtmpl"]["default"], "%(title)s (0.30-1.15).%(ext)s")
+        audio = build_options("mp3", "192", Path("."), clip=(90, None))
+        self.assertEqual(list(audio["download_ranges"]({}, None)), [{"start_time": 90}])
+        self.assertFalse(audio["force_keyframes_at_cuts"])  # dźwięk i tak jest cięty dokładnie
+        self.assertEqual(audio["download_ranges"], ClipRange(90, None))
+        # playlista: fragment nie ma sensu, pobieramy całe filmy
+        playlist = build_options("mp3", "192", Path("."), playlist=True, clip=(30, 75))
+        self.assertNotIn("download_ranges", playlist)
+
+    def test_subtitles(self):
+        ours = build_options("mp4", "720", Path("."), subtitles=True, sub_langs=("pl", "en"))
+        theirs = cli("--write-subs", "--write-auto-subs", "--convert-subs", "srt", "--sub-langs", "pl,en")
+        for key in ("writesubtitles", "writeautomaticsub"):
+            self.assertEqual(ours[key], theirs[key])
+        convert = [p for p in ours["postprocessors"] if p["key"] == "FFmpegSubtitlesConvertor"]
+        self.assertEqual(convert, [p for p in theirs["postprocessors"] if p["key"] == "FFmpegSubtitlesConvertor"])
+        self.assertEqual(convert[0]["format"], "srt")
+        for name in ("pl", "en", "en-US", "en-GB", "pl-PL"):
+            self.assertTrue(any(re.fullmatch(p, name) for p in ours["subtitleslangs"]), name)
+        for name in ("en-orig", "de", "plx", "live_chat"):
+            self.assertFalse(any(re.fullmatch(p, name) for p in ours["subtitleslangs"]), name)
+        self.assertEqual(subtitle_patterns(["de"]), [r"de(-(?!orig$)[A-Za-z]+)?"])
+        # bez przełącznika i dla dźwięku: żadnych napisów
+        for options in (build_options("mp4", "720", Path(".")), build_options("mp3", "192", Path("."), subtitles=True)):
+            self.assertNotIn("writesubtitles", options)
+
+    def test_loudnorm(self):
+        for fmt in ("mp3", "ogg", "wav"):
+            with self.subTest(fmt=fmt):
+                ours = build_options(fmt, None, Path("."), loudnorm=True)
+                theirs = cli("-x", "--postprocessor-args", "ExtractAudio+ffmpeg_o:" + " ".join(LOUDNORM_ARGS))
+                self.assertEqual(ours["postprocessor_args"], theirs["postprocessor_args"])
+        self.assertNotIn("postprocessor_args", build_options("mp3", "192", Path(".")))
+        self.assertNotIn("postprocessor_args", build_options("mp4", "720", Path("."), loudnorm=True))
 
 
 if __name__ == "__main__":
