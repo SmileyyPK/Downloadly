@@ -1,428 +1,443 @@
 <p align="center">
-  <img src="assets/icon.svg" width="128" height="128" alt="Ikona Downloadly">
+  <img src="assets/icon.svg" width="128" height="128" alt="Downloadly icon">
 </p>
 
 <h1 align="center">Downloadly</h1>
 
 <p align="center">
-  <b>Filmy i muzyka z YouTube jako MP3, MP4, OGG albo WAV, na macOS i Windows.</b><br>
-  Wklejasz link albo wpisujesz, czego szukasz, wybierasz format i jakość, klikasz Pobierz.<br>
-  Całość albo tylko fragment, z napisami .srt i wyrównaną głośnością. Konwersja dzieje się na Twoim komputerze.
+  <b>Videos and music from YouTube as MP3, MP4, OGG or WAV, on macOS and Windows.</b><br>
+  Paste a link or type what you're looking for, pick a format and quality, click Download.<br>
+  The whole thing or just a clip, with .srt subtitles and normalized volume. Conversion happens on your computer.
 </p>
 
 <p align="center">
-  <a href="https://github.com/SmileyyPK/Downloadly/releases/latest"><img src="https://img.shields.io/github/v/release/SmileyyPK/Downloadly?label=wydanie&color=ff2a3d" alt="Najnowsze wydanie"></a>
+  <a href="https://github.com/SmileyyPK/Downloadly/releases/latest"><img src="https://img.shields.io/github/v/release/SmileyyPK/Downloadly?label=release&color=ff2a3d" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%2B%20Intel-111?logo=apple" alt="macOS">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 i 11">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/yt--dlp-%2B%20ffmpeg-ff2a3d" alt="yt-dlp i ffmpeg">
+  <img src="https://img.shields.io/badge/yt--dlp-%2B%20ffmpeg-ff2a3d" alt="yt-dlp and ffmpeg">
   <img src="https://img.shields.io/badge/customtkinter-5.2-333" alt="customtkinter">
-  <a href="https://github.com/SmileyyPK/Downloadly/actions/workflows/tests.yml"><img src="https://github.com/SmileyyPK/Downloadly/actions/workflows/tests.yml/badge.svg" alt="Testy"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencja-MIT-blue" alt="Licencja MIT"></a>
+  <a href="https://github.com/SmileyyPK/Downloadly/actions/workflows/tests.yml"><img src="https://github.com/SmileyyPK/Downloadly/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://smileyypk.github.io/"><b>smileyypk.github.io</b></a> · wszystkie moje aplikacje w jednym miejscu
+  <a href="https://smileyypk.github.io/"><b>smileyypk.github.io</b></a> · all my apps in one place
 </p>
 
 ---
 
-## W skrócie
+## At a glance
 
-| Format | Co dostajesz | Jakość do wyboru |
+| Format | What you get | Quality options |
 |:---:|---|---|
-| **MP3** | muzykę, która zagra wszędzie (telefon, samochód, stary odtwarzacz) | 320 · 256 · **192** · 128 kb/s |
-| **MP4** | film z dźwiękiem, domyślnie H.264 + AAC, więc otworzy go każdy odtwarzacz | Max · **1080p** · 720p · 480p · 360p |
-| **OGG** | dźwięk w otwartym formacie Vorbis (gry, Linux, Firefox) | 256 · **192** · 128 kb/s |
-| **WAV** | dźwięk bez kompresji do montażu i programów muzycznych | bez strat (ok. 10 MB na minutę) |
+| **MP3** | music that plays everywhere (phone, car, old player) | 320 · 256 · **192** · 128 kb/s |
+| **MP4** | video with sound, H.264 + AAC by default, so any player opens it | Max · **1080p** · 720p · 480p · 360p |
+| **OGG** | audio in the open Vorbis format (games, Linux, Firefox) | 256 · **192** · 128 kb/s |
+| **WAV** | uncompressed audio for editing and music software | lossless (about 10 MB per minute) |
 
-| Dodatek | Jak włączyć | Dla |
+| Extra | How to turn it on | For |
 |---|---|:---:|
-| 🔎 **Wyszukiwanie bez linku** | wpisz np. `lofi hip hop` i naciśnij ↵ → wybierz film z listy | wszystkie |
-| ✂️ **Tylko fragment** (od–do) | przełącznik pod podglądem, np. od `1:05` do `1:45` | wszystkie |
-| 💬 **Napisy .srt obok filmu** | przełącznik **Napisy .srt (PL, EN)** | MP4 |
-| 🔊 **Wyrównanie głośności** | przełącznik **Wyrównaj głośność** (-14 LUFS) | MP3 · OGG · WAV |
+| 🔎 **Search without a link** | type e.g. `lofi hip hop` and press ↵ → pick a video from the list | all |
+| ✂️ **Only a clip** (from–to) | switch under the preview, e.g. from `1:05` to `1:45` | all |
+| 💬 **.srt subtitles next to the video** | switch **Subtitles .srt (PL, EN)** | MP4 |
+| 🔊 **Volume normalization** | switch **Normalize volume** (-14 LUFS) | MP3 · OGG · WAV |
+| 🌐 **Language** | **English / Polski** switch in the window header | – |
 
-Wszystko w jednym pliku do pobrania: ffmpeg (konwersja) i deno (potrzebne do YouTube) są już w środku,
-niczego nie trzeba instalować. Linki dodajesz jeden za drugim, a pobierają się po kolei.
+Everything comes in one download: ffmpeg (conversion) and deno (needed for YouTube) are already inside,
+nothing else to install. Add links one after another and they download in order.
 
-## Spis treści
+## Contents
 
-- [✨ Co potrafi](#-co-potrafi)
-- [📥 Pobierz](#-pobierz)
-- [Pierwsze uruchomienie](#pierwsze-uruchomienie)
-- [Jak używać](#jak-używać)
-- [Skróty klawiszowe](#skróty-klawiszowe)
-- [Ustawienia](#ustawienia)
-- [Prywatność i bezpieczeństwo](#prywatność-i-bezpieczeństwo)
-- [Rozwiązywanie problemów](#rozwiązywanie-problemów)
-- [Budowanie ze źródeł](#budowanie-ze-źródeł)
-- [Jak to działa (architektura)](#jak-to-działa-architektura)
-- [Wydawanie nowej wersji](#wydawanie-nowej-wersji)
-- [Odinstalowanie](#odinstalowanie)
-- [Licencja](#licencja)
+- [✨ Features](#-features)
+- [📥 Download](#-download)
+- [First launch](#first-launch)
+- [How to use](#how-to-use)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Settings](#settings)
+- [Privacy and security](#privacy-and-security)
+- [Troubleshooting](#troubleshooting)
+- [Build from source](#build-from-source)
+- [Architecture](#architecture)
+- [Releasing a new version](#releasing-a-new-version)
+- [Uninstall](#uninstall)
+- [License](#license)
 
-## ✨ Co potrafi
+## ✨ Features
 
-| | Funkcja | Opis |
+| | Feature | Description |
 |:---:|---|---|
-| 🎵 | **4 formaty** | MP3, MP4, OGG i WAV, każdy z wyborem jakości |
-| 🔎 | **Wyszukiwanie bez linku** | wpisz, czego szukasz (np. „lofi hip hop”), a pojawi się lista 12 wyników z miniaturą, kanałem, długością i liczbą wyświetleń |
-| ✂️ | **Fragment od–do** | tylko refren albo jedna scena zamiast całego filmu; pobiera się tylko ten kawałek, cięty co do klatki |
-| 💬 | **Napisy .srt** | przy MP4 zapisuje obok filmu napisy `Tytuł.pl.srt` / `Tytuł.en.srt` (najpierw od autora, potem automatyczne) |
-| 🔊 | **Wyrównanie głośności** | MP3, OGG i WAV z filtrem ffmpeg `loudnorm` do -14 LUFS, więc utwory z różnych kanałów grają równo głośno |
-| 👀 | **Podgląd przed pobraniem** | miniatura, tytuł, kanał i długość filmu od razu po wklejeniu linku |
-| 📋 | **Link sam się wkleja** | wracasz do okna z linkiem z YouTube w schowku, a pole jest puste? Link jest już wpisany |
-| 🔗 | **Każdy rodzaj linku** | `youtube.com/watch`, `youtu.be`, Shorts, YouTube Music, transmisje po zakończeniu, playlisty |
-| 📚 | **Całe playlisty** | przełącznik „Cała playlista”, pliki trafiają do folderu z nazwą playlisty i są ponumerowane |
-| ⏱️ | **Kolejka** | kilka linków naraz, pobierają się po kolei; postęp, prędkość i pozostały czas |
-| ✋ | **Anulowanie** | przerwane pobieranie sprząta po sobie niedokończone pliki |
-| 🖼️ | **Okładka i tagi** | w MP3, MP4 i OGG zapisuje miniaturę jako okładkę, tytuł, wykonawcę i rozdziały |
-| 🎬 | **Zgodne MP4** | domyślnie H.264 + AAC zamiast AV1/VP9, więc film otworzy się w QuickTime, Windows Media i na telewizorze |
-| 🇵🇱 | **Błędy po polsku** | „To film prywatny”, „Film z ograniczeniem wiekowym”, „Brak połączenia z internetem”… |
-| 🔔 | **Powiadomienie o aktualizacji** | Przy starcie sprawdza na GitHubie, czy jest nowa wersja (a z nią nowy yt-dlp). Gdy jest, w nagłówku pojawia się przycisk **Pobierz**. Kliknij numer wersji, by sprawdzić od razu. |
-| 🌑 | **Czarno-czerwony wygląd** | jak na stronie [smileyypk.github.io](https://smileyypk.github.io) |
+| 🎵 | **4 formats** | MP3, MP4, OGG and WAV, each with a choice of quality |
+| 🔎 | **Search without a link** | type what you're looking for (e.g. “lofi hip hop”) and get 12 results with thumbnail, channel, length and view count |
+| ✂️ | **From–to clip** | just the chorus or one scene instead of the whole video; only that piece is downloaded, cut frame-accurately |
+| 💬 | **.srt subtitles** | with MP4, saves `Title.pl.srt` / `Title.en.srt` next to the video (uploader's subtitles first, then automatic ones) |
+| 🔊 | **Volume normalization** | MP3, OGG and WAV through the ffmpeg `loudnorm` filter at -14 LUFS, so tracks from different channels play equally loud |
+| 👀 | **Preview before downloading** | thumbnail, title, channel and length right after pasting a link |
+| 📋 | **Link pastes itself** | come back to the window with a YouTube link on the clipboard and an empty field? The link is already there |
+| 🔗 | **Any kind of link** | `youtube.com/watch`, `youtu.be`, Shorts, YouTube Music, finished live streams, playlists |
+| 📚 | **Whole playlists** | “Whole playlist” switch; files go to a folder named after the playlist and are numbered |
+| ⏱️ | **Queue** | several links at once, downloaded one by one; progress, speed and time left |
+| ✋ | **Cancel** | a cancelled download cleans up its unfinished files |
+| 🖼️ | **Cover art and tags** | in MP3, MP4 and OGG, saves the thumbnail as cover art plus title, artist and chapters |
+| 🎬 | **Compatible MP4** | H.264 + AAC instead of AV1/VP9 by default, so the video opens in QuickTime, Windows Media and on a TV |
+| 💡 | **Clear error messages** | “This is a private video”, “Age-restricted video”, “No internet connection”… |
+| 🌐 | **English or Polish** | English by default; switch to **Polski** in the window header (applies after a restart) |
+| 🔔 | **Update notice** | On start it checks GitHub for a new version (and with it a new yt-dlp). If there is one, a **Download** button appears in the header. Click the version number to check right away. |
+| 🌑 | **Black-and-red look** | like the [smileyypk.github.io](https://smileyypk.github.io) site |
 
-## 📥 Pobierz
+## 📥 Download
 
-Gotowa aplikacja jest w [Releases](https://github.com/SmileyyPK/Downloadly/releases/latest)
-i na stronie [smileyypk.github.io](https://smileyypk.github.io):
+The ready-made app is in [Releases](https://github.com/SmileyyPK/Downloadly/releases/latest)
+and on [smileyypk.github.io](https://smileyypk.github.io):
 
-| System | Plik |
+| System | File |
 |---|---|
-| macOS – Apple Silicon (M1 i nowsze) | [Downloadly-macOS-AppleSilicon.zip](https://github.com/SmileyyPK/Downloadly/releases/latest/download/Downloadly-macOS-AppleSilicon.zip) |
+| macOS – Apple Silicon (M1 and newer) | [Downloadly-macOS-AppleSilicon.zip](https://github.com/SmileyyPK/Downloadly/releases/latest/download/Downloadly-macOS-AppleSilicon.zip) |
 | macOS – Intel | [Downloadly-macOS-Intel.zip](https://github.com/SmileyyPK/Downloadly/releases/latest/download/Downloadly-macOS-Intel.zip) |
-| Windows 10 i 11 (64-bit) | [Downloadly-Windows.exe](https://github.com/SmileyyPK/Downloadly/releases/latest/download/Downloadly-Windows.exe) |
+| Windows 10 and 11 (64-bit) | [Downloadly-Windows.exe](https://github.com/SmileyyPK/Downloadly/releases/latest/download/Downloadly-Windows.exe) |
 
-Nie wiesz, jaki masz procesor na Macu? Menu  → **Ten Mac**: „Apple M…” to Apple Silicon, „Intel” to Intel.
+Not sure which processor your Mac has?  menu → **About This Mac**: “Apple M…” is Apple Silicon, “Intel” is Intel.
 
-**macOS:** rozpakuj zip i przeciągnij `Downloadly.app` do folderu **Aplikacje**.
-**Windows:** pobierz `Downloadly-Windows.exe` i uruchom. To jeden plik, bez instalatora.
+**macOS:** unzip and drag `Downloadly.app` to the **Applications** folder.
+**Windows:** download `Downloadly-Windows.exe` and run it. It's a single file, no installer.
 
-## Pierwsze uruchomienie
+## First launch
 
-**macOS.** Aplikacja nie jest podpisana płatnym certyfikatem Apple, więc za pierwszym razem macOS jej
-nie otworzy. Wejdź w **Ustawienia systemowe → Prywatność i ochrona**, przewiń w dół i kliknij
-**Otwórz mimo to**. Gdy zapiszesz pliki w Pobranych, macOS raz zapyta o dostęp do tego folderu.
+**macOS.** The app isn't signed with a paid Apple certificate, so macOS won't open it the first time.
+Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. When you save
+files to Downloads, macOS asks once for access to that folder.
 
-**Windows.** Może pojawić się niebieskie okno **„System Windows ochronił ten komputer”**. Kliknij
-**Więcej informacji → Uruchom mimo to**. Pierwsze uruchomienie trwa kilka sekund dłużej, bo program
-rozpakowuje ffmpeg i deno do folderu tymczasowego.
+**Windows.** A blue **“Windows protected your PC”** window may appear. Click
+**More info → Run anyway**. The first launch takes a few seconds longer because the program
+unpacks ffmpeg and deno to a temporary folder.
 
-W stopce okna zobaczysz zieloną kropkę i `yt-dlp … · ffmpeg ✓ · deno ✓`, gdy wszystko jest gotowe.
+When everything is ready, the window footer shows a green dot and `yt-dlp … · ffmpeg ✓ · deno ✓`.
 
-## Jak używać
+## How to use
 
-1. Skopiuj link do filmu (pasek adresu w przeglądarce albo **Udostępnij → Kopiuj link** w aplikacji YouTube).
-   Nie masz linku? Wpisz w pole, czego szukasz, i przejdź do [wyszukiwania](#wyszukiwanie-bez-linku).
-2. Wróć do Downloadly. Link wklei się sam; jeśli nie, kliknij **Wklej** albo naciśnij ⌘V / Ctrl+V.
-3. Po chwili pojawi się podgląd: miniatura, tytuł, kanał i długość.
-4. Wybierz **format** i **jakość** (zostają zapamiętane na następny raz).
-5. Kliknij **Pobierz** albo naciśnij Enter. Plik pojawi się na liście **Pobierane**.
+1. Copy the video link (browser address bar or **Share → Copy link** in the YouTube app).
+   No link? Type what you're looking for into the field and go to [search](#search-without-a-link).
+2. Go back to Downloadly. The link pastes itself; if not, click **Paste** or press ⌘V / Ctrl+V.
+3. A moment later the preview appears: thumbnail, title, channel and length.
+4. Choose the **format** and **quality** (remembered for next time).
+5. Click **Download** or press Enter. The file appears in the **Downloads** list.
 
-Na liście każdy plik ma przycisk:
+Each file in the list has a button:
 
-| Stan | Przycisk | Co robi |
+| State | Button | What it does |
 |---|---|---|
-| w kolejce / pobieranie | **Anuluj** | przerywa i usuwa niedokończone pliki |
-| gotowe | **Pokaż** | otwiera Findera / Eksplorator z zaznaczonym plikiem |
-| błąd / anulowane | **Ponów** | dodaje to samo pobieranie jeszcze raz |
+| queued / downloading | **Cancel** | stops and deletes unfinished files |
+| done | **Show** | opens Finder / Explorer with the file selected |
+| error / cancelled | **Retry** | adds the same download again |
 
-**Wyczyść gotowe** usuwa z listy zakończone pozycje (pliki zostają na dysku).
+**Clear finished** removes completed entries from the list (the files stay on disk).
 
-**Playlisty.** Link do samej playlisty (`youtube.com/playlist?list=…`) pobiera ją całą. Gdy link
-wskazuje film z playlisty (`watch?v=…&list=…`), pod podglądem pojawi się przełącznik **Cała playlista**:
-wyłączony pobiera tylko ten film. Pliki z playlisty trafiają do folderu z jej nazwą, np.
-`Pobrane/Moja playlista/01. Tytuł.mp3`. Filmy, których nie da się pobrać (prywatne, usunięte),
-są pomijane, a na liście pojawi się „część filmów się nie pobrała”. Listy „Mix” (`list=RD…`)
-są traktowane jak zwykły film, bo YouTube tworzy je bez końca.
+**Playlists.** A link to a playlist itself (`youtube.com/playlist?list=…`) downloads all of it. When the
+link points to a video in a playlist (`watch?v=…&list=…`), a **Whole playlist** switch appears under the
+preview: off downloads just that video. Playlist files go to a folder named after it, e.g.
+`Downloads/My playlist/01. Title.mp3`. Videos that can't be downloaded (private, removed) are skipped,
+and the list shows “some videos failed to download”. “Mix” lists (`list=RD…`) are treated as a single
+video, because YouTube generates them endlessly.
 
-Plik, który już jest w folderze, nie jest pobierany drugi raz.
+A file that's already in the folder isn't downloaded a second time.
 
-### Wyszukiwanie bez linku
+### Search without a link
 
-Wpisz w pole tekst zamiast linku, np. `lofi hip hop`, i naciśnij **↵** (albo **Pobierz**). Otworzy się
-okno z 12 pierwszymi wynikami z YouTube: miniatura, tytuł, kanał, długość i liczba wyświetleń.
-Kliknij film (albo wybierz go **↑ ↓** i **↵**), a jego link trafi do pola i pojawi się zwykły podgląd.
-Transmisje na żywo są pomijane. **Esc** zamyka okno wyników.
+Type text instead of a link, e.g. `lofi hip hop`, and press **↵** (or **Download**). A window opens
+with the top 12 YouTube results: thumbnail, title, channel, length and view count.
+Click a video (or pick it with **↑ ↓** and **↵**) and its link goes into the field with the usual preview.
+Live streams are skipped. **Esc** closes the results window.
 
-### Tylko fragment
+### Only a clip
 
-Pod podglądem pojedynczego filmu włącz **Tylko fragment** i wpisz początek i koniec, np. od `1:05`
-do `1:45`. Czas wpisujesz jako `m:ss`, `h:mm:ss` albo w sekundach (`90`); puste „do” oznacza koniec
-filmu. Pobiera się tylko ten kawałek (yt-dlp `--download-sections`), a ffmpeg tnie go dokładnie
-w podanym miejscu, nie od najbliższej klatki kluczowej. Plik dostaje dopisek z czasem, np.
-`Tytuł (1.05-1.45).mp3`, więc nie nadpisze całego utworu. Fragment działa ze wszystkimi formatami,
-ale nie z całą playlistą. Zły czas (koniec przed początkiem, poza długością filmu) jest pokazany
-pod polami, zanim cokolwiek się pobierze.
+Under the preview of a single video, turn on **Only a clip** and enter the start and end, e.g. from `1:05`
+to `1:45`. Enter times as `m:ss`, `h:mm:ss` or in seconds (`90`); an empty “to” means the end of the
+video. Only that piece is downloaded (yt-dlp `--download-sections`), and ffmpeg cuts it exactly at the
+given point, not at the nearest keyframe. The file name gets the times appended, e.g.
+`Title (1.05-1.45).mp3`, so it won't overwrite the full track. Clips work with all formats,
+but not with a whole playlist. A wrong time (end before start, beyond the video length) is shown
+under the fields before anything is downloaded.
 
-### Napisy .srt (MP4)
+### .srt subtitles (MP4)
 
-Przy MP4 włącz **Napisy .srt (PL, EN)**. Obok filmu pojawią się pliki `Tytuł.pl.srt` i `Tytuł.en.srt`,
-które otworzy VLC, IINA, telewizor i każdy program do montażu. Pierwszeństwo mają
-napisy dodane przez autora; gdy ich nie ma, Downloadly bierze automatyczne napisy YouTube w tym języku.
-Automatycznych tłumaczeń (np. polski z angielskiego) nie pobiera, bo są słabe, a YouTube szybko je
-blokuje. Na liście zobaczysz `Gotowe · 12,3 MB · napisy EN, PL`, a gdy filmu nie ma w tych językach:
-`brak napisów PL/EN`. Inne języki ustawisz w pliku ustawień (`"sub_langs": ["pl", "en", "de"]`).
+With MP4, turn on **Subtitles .srt (PL, EN)**. Next to the video you'll get `Title.pl.srt` and `Title.en.srt`,
+which VLC, IINA, TVs and any editing program can open. Subtitles added by the uploader come first;
+if there are none, Downloadly takes YouTube's automatic subtitles in that language.
+It doesn't download automatic translations (e.g. Polish from English), because they're poor and YouTube
+blocks them quickly. The list shows `Done · 12.3 MB · subtitles EN, PL`, and when the video has no
+subtitles in those languages: `no PL/EN subtitles`. Set other languages in the settings file (`"sub_langs": ["pl", "en", "de"]`).
 
-### Wyrównanie głośności (MP3, OGG, WAV)
+### Volume normalization (MP3, OGG, WAV)
 
-**Wyrównaj głośność** przepuszcza dźwięk przez filtr ffmpeg
-`loudnorm=I=-14:TP=-1.5:LRA=11`: średnia głośność -14 LUFS (jak w serwisach streamingowych),
-szczyty najwyżej -1,5 dBTP. Cichy wywiad i głośny teledysk zagrają potem na tym samym poziomie,
-bez kręcenia gałką między utworami. Filtr działa w tym samym przebiegu co konwersja, więc nie wydłuża
-pobierania i nie dodaje kolejnej straty jakości.
+**Normalize volume** runs the audio through the ffmpeg filter
+`loudnorm=I=-14:TP=-1.5:LRA=11`: average loudness -14 LUFS (like streaming services),
+peaks at most -1.5 dBTP. A quiet interview and a loud music video then play at the same level,
+without reaching for the volume knob between tracks. The filter runs in the same pass as the conversion,
+so it doesn't slow down the download or add another quality loss.
 
-## Skróty klawiszowe
+## Keyboard shortcuts
 
-| Akcja | macOS | Windows |
+| Action | macOS | Windows |
 |---|:---:|:---:|
-| Pobierz (albo szukaj, gdy w polu jest tekst) | **↵** lub **⌘↵** | **Enter** lub **Ctrl+Enter** |
-| Wyniki wyszukiwania: wybór / otwórz / zamknij | **↑ ↓** · **↵** · **Esc** | **↑ ↓** · **Enter** · **Esc** |
+| Download (or search when the field holds text) | **↵** or **⌘↵** | **Enter** or **Ctrl+Enter** |
+| Search results: select / open / close | **↑ ↓** · **↵** · **Esc** | **↑ ↓** · **Enter** · **Esc** |
 | Format MP3 / MP4 / OGG / WAV | **⌘1** – **⌘4** | **Ctrl+1** – **Ctrl+4** |
-| Zmień folder | **⌘O** | **Ctrl+O** |
-| Przejdź do pola z linkiem | **⌘L** | **Ctrl+L** |
-| Wyczyść pole z linkiem | **Esc** | **Esc** |
+| Change folder | **⌘O** | **Ctrl+O** |
+| Go to the link field | **⌘L** | **Ctrl+L** |
+| Clear the link field | **Esc** | **Esc** |
 
-## Ustawienia
+## Settings
 
-Wszystko ustawiasz w oknie, a Downloadly zapamiętuje to od razu:
+You set everything in the window, and Downloadly remembers it right away:
 
-| Ustawienie | Domyślnie | Opis |
+| Setting | Default | Description |
 |---|:---:|---|
-| Format | MP3 | ostatnio wybrany |
-| Jakość | MP3/OGG 192 kb/s, MP4 1080p | osobno dla każdego formatu |
-| Okładka i tagi | włączone | miniatura jako okładka, tytuł, wykonawca, rozdziały (nie dotyczy WAV) |
-| Zgodne MP4 (H.264 + AAC) | włączone | wyłącz, gdy chcesz 1440p/4K: YouTube daje je tylko w VP9/AV1 |
-| Napisy .srt (MP4) | wyłączone | napisy obok filmu; języki z `sub_langs` w pliku ustawień (domyślnie `["pl", "en"]`) |
-| Wyrównaj głośność (MP3/OGG/WAV) | wyłączone | `loudnorm` do -14 LUFS przy konwersji |
-| Folder | Pobrane | **Zmień…** wybiera inny, **Otwórz** pokazuje go w Finderze/Eksploratorze |
+| Language | English | **English / Polski** switch in the window header; the window changes language after a restart |
+| Format | MP3 | the last one chosen |
+| Quality | MP3/OGG 192 kb/s, MP4 1080p | separately for each format |
+| Cover art and tags | on | thumbnail as cover art, title, artist, chapters (not for WAV) |
+| Compatible MP4 (H.264 + AAC) | on | turn off if you want 1440p/4K: YouTube only offers them in VP9/AV1 |
+| Subtitles .srt (MP4) | off | subtitles next to the video; languages from `sub_langs` in the settings file (default `["pl", "en"]`) |
+| Normalize volume (MP3/OGG/WAV) | off | `loudnorm` to -14 LUFS during conversion |
+| Folder | Downloads | **Change…** picks another one, **Open** shows it in Finder/Explorer |
 
-Fragment od–do nie jest zapamiętywany: dotyczy jednego filmu i znika po kliknięciu **Pobierz**.
+The from–to clip isn't remembered: it applies to one video and is cleared after clicking **Download**.
 
-Plik ustawień: macOS `~/Library/Application Support/Downloadly/settings.json`,
-Windows `%APPDATA%\Downloadly\settings.json`.
+Settings file: macOS `~/Library/Application Support/Downloadly/settings.json`,
+Windows `%APPDATA%\Downloadly\settings.json`. The language is stored as `"language": "en"` or `"pl"`;
+a settings file without it means English.
 
-**Jakość MP4 to górna granica.** Gdy filmu nie ma w 1080p, pobierze się najwyższa niższa jakość.
-„Max” bierze najlepszą dostępną (przy włączonym „Zgodne MP4” najlepszą w H.264, zwykle 1080p).
+**MP4 quality is an upper limit.** If the video isn't available in 1080p, the next lower quality is downloaded.
+“Max” takes the best available (with “Compatible MP4” on, the best in H.264, usually 1080p).
 
-## Prywatność i bezpieczeństwo
+## Privacy and security
 
-- 🌐 **Łączy się z YouTube** po informacje o filmie, miniaturę i sam plik, a z `api.github.com` tylko po to,
-  by sprawdzić, czy jest nowa wersja aplikacji (bez żadnych Twoich danych). Żadnych kont, statystyk ani
-  własnych serwerów. Automatyczne sprawdzanie aktualizacji wyłączysz zmienną `SMILEYY_NO_UPDATE_CHECK=1`.
-- 🔐 **Bez logowania.** Aplikacja nie prosi o hasło ani ciasteczka z przeglądarki. Filmów prywatnych,
-  dla członków kanału i z ograniczeniem wiekowym nie pobierze.
-- 💻 **Konwersja lokalnie.** ffmpeg działa na Twoim komputerze, pliki nigdzie nie są wysyłane.
-- 🧩 **deno** uruchamia tylko skrypt yt-dlp, który odczytuje adresy plików z YouTube, bez dostępu do sieci i dysku.
-- ⚖️ **Pobieraj tylko to, do czego masz prawo**: własne filmy, treści na wolnej licencji (np. Creative Commons)
-  albo do użytku dozwolonego prawem. Regulamin YouTube ogranicza pobieranie; odpowiedzialność za
-  sposób użycia jest po stronie użytkownika.
+- 🌐 **Connects to YouTube** for video information, the thumbnail and the file itself, and to `api.github.com` only
+  to check whether there's a new version of the app (without any of your data). No accounts, analytics or
+  servers of its own. Turn off automatic update checks with the variable `SMILEYY_NO_UPDATE_CHECK=1`.
+- 🔐 **No sign-in.** The app never asks for a password or browser cookies. It won't download private,
+  members-only or age-restricted videos.
+- 💻 **Local conversion.** ffmpeg runs on your computer, files are never uploaded anywhere.
+- 🧩 **deno** only runs the yt-dlp script that reads file addresses from YouTube, without network or disk access.
+- ⚖️ **Only download what you have the right to**: your own videos, freely licensed content (e.g. Creative Commons)
+  or content for legally permitted use. YouTube's Terms of Service restrict downloading; responsibility for
+  how it's used lies with the user.
 
-## Rozwiązywanie problemów
+## Troubleshooting
 
 <details>
-<summary><b>„YouTube chwilowo blokuje pobieranie z tej sieci”</b></summary>
+<summary><b>“YouTube is temporarily blocking downloads from this network”</b></summary>
 
-YouTube czasem prosi o potwierdzenie, że nie jesteś botem, zwykle po wielu pobraniach w krótkim
-czasie albo w sieciach firmowych i VPN. Odczekaj kilka minut albo spróbuj z innej sieci.
+YouTube sometimes asks you to confirm you're not a bot, usually after many downloads in a short
+time or on company networks and VPNs. Wait a few minutes or try from another network.
 </details>
 
 <details>
-<summary><b>Pobieranie nagle przestało działać dla wszystkich filmów</b></summary>
+<summary><b>Downloading suddenly stopped working for all videos</b></summary>
 
-YouTube co jakiś czas zmienia stronę, a yt-dlp musi się do tego dostosować. Pobierz najnowszą wersję
-Downloadly: każde wydanie ma najnowszy yt-dlp. Gdy jest nowsza, w nagłówku okna pojawia się przycisk
-**Pobierz** (kliknięcie numeru wersji sprawdza od razu). Wersję yt-dlp widać w stopce okna.
+YouTube changes its site every now and then, and yt-dlp has to adapt. Download the latest version of
+Downloadly: each release has the newest yt-dlp. When a newer one exists, a **Download** button appears
+in the window header (clicking the version number checks right away). The yt-dlp version is shown in the window footer.
 </details>
 
 <details>
-<summary><b>„napisy niedostępne” albo „brak napisów PL/EN”</b></summary>
+<summary><b>“subtitles unavailable” or “no PL/EN subtitles”</b></summary>
 
-**brak napisów PL/EN**: film nie ma napisów (ani automatycznych) w tych językach. **napisy niedostępne**:
-YouTube odmówił samych napisów (zwykle „HTTP 429: Too Many Requests” po wielu pobraniach). Film i tak
-się pobiera, tylko bez `.srt`. Za kilka minut wklej ten sam link jeszcze raz: gotowy film zostanie
-pominięty, a dociągną się same napisy.
+**no PL/EN subtitles**: the video has no subtitles (not even automatic ones) in those languages. **subtitles unavailable**:
+YouTube refused the subtitles themselves (usually “HTTP 429: Too Many Requests” after many downloads). The video
+still downloads, just without `.srt`. Paste the same link again in a few minutes: the finished video will be
+skipped and only the subtitles will be fetched.
 </details>
 
 <details>
-<summary><b>Fragment trwa dłużej, niż wpisałem</b></summary>
+<summary><b>The clip is longer than I entered</b></summary>
 
-Sprawdź, czy koniec nie wychodzi poza długość filmu (wtedy pole pokaże błąd). Przy bardzo długich
-transmisjach po zakończeniu YouTube czasem podaje długość w przybliżeniu; pobrany kawałek może się
-różnić o sekundę.
+Check that the end isn't beyond the video length (the field would show an error). For very long
+finished live streams, YouTube sometimes reports an approximate length; the downloaded piece may
+differ by a second.
 </details>
 
 <details>
-<summary><b>„Ten film nie ma formatu, o który prosisz”</b></summary>
+<summary><b>“This video doesn't have the format you asked for”</b></summary>
 
-Wybierz inną jakość albo **Max**. Przy bardzo starych filmach pomaga też wyłączenie „Zgodne MP4”.
+Choose another quality or **Max**. For very old videos, turning off “Compatible MP4” also helps.
 </details>
 
 <details>
-<summary><b>Film MP4 nie ma 4K, choć na YouTube jest</b></summary>
+<summary><b>The MP4 isn't 4K even though it is on YouTube</b></summary>
 
-Wyłącz **Zgodne MP4 (H.264 + AAC)** i wybierz **Max**. YouTube udostępnia 1440p i 4K tylko w VP9/AV1;
-nowe systemy i VLC je odtworzą, starsze odtwarzacze mogą nie.
+Turn off **Compatible MP4 (H.264 + AAC)** and choose **Max**. YouTube offers 1440p and 4K only in VP9/AV1;
+new systems and VLC play them, older players may not.
 </details>
 
 <details>
-<summary><b>W stopce jest czerwona kropka i „ffmpeg ✗” albo „deno ✗”</b></summary>
+<summary><b>The footer shows a red dot and “ffmpeg ✗” or “deno ✗”</b></summary>
 
-W wersji do pobrania oba programy są w środku, więc to znaczy, że paczka jest uszkodzona albo antywirus
-je zablokował. Pobierz aplikację jeszcze raz. Przy uruchamianiu ze źródeł zainstaluj zależności:
+In the downloadable version both programs are inside, so this means the package is damaged or an antivirus
+blocked them. Download the app again. When running from source, install the dependencies:
 `pip install -r requirements.txt`.
 </details>
 
 <details>
-<summary><b>Aplikacja nie otwiera się po pobraniu na Macu</b></summary>
+<summary><b>The app won't open after downloading on a Mac</b></summary>
 
-Wejdź w **Ustawienia systemowe → Prywatność i ochrona** i kliknij **Otwórz mimo to**. Jeśli to
-nie pomaga, w Terminalu usuń znacznik kwarantanny:
+Go to **System Settings → Privacy & Security** and click **Open Anyway**. If that
+doesn't help, remove the quarantine flag in Terminal:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Downloadly.app
 ```
 </details>
 
-## Budowanie ze źródeł
+<details>
+<summary><b>The window is still in English after choosing Polski</b></summary>
 
-**Wymagania:** Python 3.12 (macOS albo Windows).
+The language applies on the next launch: the header shows “Uruchom ponownie, aby zastosować”.
+Quit Downloadly and open it again.
+</details>
+
+## Build from source
+
+**Requirements:** Python 3.12 (macOS or Windows).
 
 ```bash
 git clone https://github.com/SmileyyPK/Downloadly.git
 cd Downloadly
-python3.12 -m venv ~/venvs/downloadly        # na Macu środowisko poza Biurkiem
+python3.12 -m venv ~/venvs/downloadly        # on a Mac, keep the environment outside the Desktop
 source ~/venvs/downloadly/bin/activate         # Windows: %USERPROFILE%\venvs\downloadly\Scripts\activate
 pip install -r requirements.txt
-python -m downloadly                           # uruchomienie
-python -m unittest -v                          # testy
+python -m downloadly                           # run
+python -m unittest -v                          # tests
 ```
 
-`requirements.txt` instaluje też ffmpeg (`imageio-ffmpeg`) i deno (`deno`) dla Twojego systemu.
+`requirements.txt` also installs ffmpeg (`imageio-ffmpeg`) and deno (`deno`) for your system.
 
-**Testy (70)** nie potrzebują internetu:
+**Tests (81)** don't need the internet:
 
-- **linki:** wszystkie rodzaje adresów YouTube, tekst dookoła linku, playlisty, listy „Mix”,
-  odrzucanie podróbek (`evil-youtube.com`, `youtube.com.evil.pl`);
-- **formaty:** opcje dla yt-dlp porównane z tymi, które yt-dlp sam buduje z poleceń w terminalu
-  (także `--download-sections`, `--write-subs --convert-subs srt`, `--postprocessor-args` z `loudnorm`);
-  wybór języków napisów sprawdzony funkcją yt-dlp, bez tłumaczeń `pl-en`;
-- **pobieranie:** postęp (także dla obrazu i dźwięku osobno), błędy po polsku, anulowanie ze sprzątaniem
-  plików (również napisów), kolejka, napisy obok filmu, ponowienie bez napisów po HTTP 429, wyszukiwanie;
-- **prawdziwa konwersja:** ffmpeg robi klip, lokalny serwer HTTP go udostępnia, a yt-dlp pobiera go
-  i zapisuje jako MP3, MP4, OGG i WAV; fragment 0:01–0:03 ma mieć 2 s, także z `loudnorm`;
-- **okno:** podgląd, wybór formatu i jakości, kolejka, ponawianie, anulowanie, playlisty, zamykanie,
-  wyszukiwanie z wyborem wyniku, fragment od–do z błędami w polach, przełączniki napisów i głośności;
-- **ustawienia i teksty:** zapis i odczyt, uszkodzony plik, rozmiary, czasy, odczyt `m:ss`,
-  odmiana „film/filmy/filmów” i „wyświetlenia/wyświetleń”.
+- **links:** all kinds of YouTube addresses, text around the link, playlists, “Mix” lists,
+  rejecting fakes (`evil-youtube.com`, `youtube.com.evil.pl`);
+- **formats:** yt-dlp options compared with the ones yt-dlp itself builds from command-line flags
+  (including `--download-sections`, `--write-subs --convert-subs srt`, `--postprocessor-args` with `loudnorm`);
+  subtitle language selection checked with yt-dlp's own function, without `pl-en` translations;
+- **downloading:** progress (also for separate video and audio), readable errors, cancelling with file
+  cleanup (subtitles too), the queue, subtitles next to the video, retry without subtitles after HTTP 429, search;
+- **real conversion:** ffmpeg makes a clip, a local HTTP server serves it, and yt-dlp downloads it
+  and saves it as MP3, MP4, OGG and WAV; the 0:01–0:03 clip must be 2 s long, also with `loudnorm`;
+- **window:** preview, format and quality choice, queue, retry, cancel, playlists, closing,
+  search with picking a result, from–to clip with field errors, subtitle and volume switches, language switch;
+- **settings and texts:** saving and loading, a broken file, sizes, times, parsing `m:ss`,
+  English and Polish wording (including “film/filmy/filmów” forms), English as the default, the language
+  setting surviving a restart, every text present in both languages with matching placeholders.
 
-**Wersja do pobrania:**
+**Downloadable version:**
 
 ```bash
 pip install "pyinstaller>=6.10" pillow
-python packaging/build.py          # dist/upload/Downloadly-macOS-AppleSilicon.zip albo Downloadly-Windows.exe
+python packaging/build.py          # dist/upload/Downloadly-macOS-AppleSilicon.zip or Downloadly-Windows.exe
 ```
 
-Budowanie kończy się testem spakowanej aplikacji: sprawdza czcionki, ikony, ffmpeg i deno w paczce
-oraz konwertuje klip do MP3 i MP4, a potem tnie z niego 2-sekundowy fragment z `loudnorm`. Test z prawdziwym YouTube:
+The build ends with a test of the packaged app: it checks fonts, icons, ffmpeg and deno in the package
+and converts a clip to MP3 and MP4, then cuts a 2-second piece from it with `loudnorm`. A test with real YouTube:
 
 ```bash
 SMOKE_TEST=1 SMOKE_TEST_URL="https://www.youtube.com/watch?v=jNQXAC9IVRw" \
   dist/Downloadly.app/Contents/MacOS/Downloadly
 ```
 
-**Ikona** powstaje skryptem: `python scripts/make_icon.py` (SVG, PNG i ICO z jednej geometrii).
+**The icon** is made by a script: `python scripts/make_icon.py` (SVG, PNG and ICO from one geometry).
 
-## Jak to działa (architektura)
+## Architecture
 
 ```
 downloadly/
-├── links.py        // rozpoznaje linki YouTube (film, Shorts, playlista) i odrzuca podróbki
-├── formats.py      // MP3/MP4/OGG/WAV + jakość, fragment, napisy, loudnorm → opcje yt-dlp
-├── downloader.py   // kolejka w wątku w tle, postęp, anulowanie ze sprzątaniem, podgląd, wyszukiwanie
-├── tools.py        // gdzie są ffmpeg i deno (w paczce albo z pakietów pip)
-├── selftest.py     // klip z ffmpeg + lokalny serwer: test pobierania bez internetu
-├── settings.py     // ustawienia w JSON
-├── texts.py        // rozmiary, czasy (także odczyt m:ss), odmiana, błędy yt-dlp po polsku
-├── updates.py      // sprawdzanie aktualizacji (GitHub Releases)
+├── links.py        // recognizes YouTube links (video, Shorts, playlist) and rejects fakes
+├── formats.py      // MP3/MP4/OGG/WAV + quality, clip, subtitles, loudnorm → yt-dlp options
+├── downloader.py   // background-thread queue, progress, cancel with cleanup, preview, search
+├── tools.py        // where ffmpeg and deno are (in the package or from pip packages)
+├── selftest.py     // ffmpeg clip + local server: download test without the internet
+├── settings.py     // settings in JSON (including the window language)
+├── texts.py        // English/Polish texts (t()), sizes, times (including m:ss parsing), readable yt-dlp errors
+├── updates.py      // update check (GitHub Releases)
 ├── gui/
-│   ├── app.py      // okno: link/wyszukiwanie, podgląd z fragmentem, format, folder, lista; okno wyników
-│   ├── style.py    // kolory, przyciski, przełączniki w stylu strony
-│   └── tk_fonts.py // Space Grotesk i JetBrains Mono tylko dla tego procesu
-└── assets/         // ikony i czcionki
-packaging/          // PyInstaller: build.py (+ ffmpeg i deno w paczce), entry.py (test paczki)
+│   ├── app.py      // window: link/search, preview with clip, format, folder, list, language; results window
+│   ├── style.py    // colors, buttons, switches in the site's style
+│   └── tk_fonts.py // Space Grotesk and JetBrains Mono for this process only
+└── assets/         // icons and fonts
+packaging/          // PyInstaller: build.py (+ ffmpeg and deno in the package), entry.py (package test)
 scripts/make_icon.py
 tests/
 ```
 
-**Pobieranie.** [yt-dlp](https://github.com/yt-dlp/yt-dlp) odczytuje listę dostępnych plików
-i pobiera najlepszy pasujący. Dla dźwięku bierze najlepszą ścieżkę audio, a ffmpeg zamienia ją na
-MP3, Vorbis (OGG) albo WAV. Dla MP4 pobiera osobno obraz i dźwięk, a ffmpeg skleja je w jeden plik;
-„Zgodne MP4” ustawia kolejność wyboru `vcodec:h264, res:1080, acodec:aac`. Opcje są takie same jak
-z poleceń `yt-dlp -x --audio-format mp3 --embed-metadata --embed-thumbnail …`, co sprawdzają testy.
+**Downloading.** [yt-dlp](https://github.com/yt-dlp/yt-dlp) reads the list of available files
+and downloads the best match. For audio it takes the best audio track, and ffmpeg converts it to
+MP3, Vorbis (OGG) or WAV. For MP4 it downloads video and audio separately, and ffmpeg joins them into one file;
+“Compatible MP4” sets the selection order `vcodec:h264, res:1080, acodec:aac`. The options are the same as
+from `yt-dlp -x --audio-format mp3 --embed-metadata --embed-thumbnail …`, which the tests verify.
 
-**Fragment.** Pole „od–do” zamienia się na `download_ranges` yt-dlp. Pobieranie idzie wtedy przez
-ffmpeg (`-ss`/`-t`), który czyta z YouTube tylko potrzebny kawałek. `force_keyframes_at_cuts` tnie
-dokładnie: bez tego ścieżka dźwiękowa WebM zaczynała się od 0:00, bo ffmpeg cofał się do początku
-klastra. Plik pośredni dźwięku jest kodowany w 320 kb/s, żeby późniejsza konwersja nie traciła jakości.
+**Clip.** The “from–to” fields become yt-dlp `download_ranges`. The download then goes through
+ffmpeg (`-ss`/`-t`), which reads only the needed piece from YouTube. `force_keyframes_at_cuts` cuts
+precisely: without it the WebM audio track started at 0:00, because ffmpeg jumped back to the start of the
+cluster. The intermediate audio file is encoded at 320 kb/s so the later conversion doesn't lose quality.
 
-**Wyszukiwanie.** `ytsearch12:<tekst>` z `extract_flat` zwraca listę filmów bez wchodzenia na każdy
-z nich (jedno zapytanie). Miniatury dociągają się po kolei w tle, gdy okno wyników jest już otwarte.
+**Search.** `ytsearch12:<text>` with `extract_flat` returns a list of videos without opening each
+of them (one request). Thumbnails load one by one in the background while the results window is already open.
 
-**Napisy i głośność.** Napisy to `writesubtitles` + `writeautomaticsub` z językami jako wzorami
-(`en`, `en-US`, ale nie `en-orig` ani tłumaczenia `pl-en`) i konwersja do SRT przez ffmpeg. Gdy YouTube
-odmówi napisów, pobieranie rusza od nowa bez nich (napisy idą przed filmem, więc nic nie pobiera się dwa razy). Głośność to argumenty
-`-af loudnorm=… -ar 48000` dla postprocesora `ExtractAudio` (jednoprzebiegowy loudnorm oddaje 192 kHz,
-więc wracamy do 48 kHz).
+**Subtitles and volume.** Subtitles are `writesubtitles` + `writeautomaticsub` with languages as patterns
+(`en`, `en-US`, but not `en-orig` or `pl-en` translations) and conversion to SRT by ffmpeg. If YouTube
+refuses the subtitles, the download starts again without them (subtitles come before the video, so nothing downloads twice). Volume is the
+`-af loudnorm=… -ar 48000` arguments for the `ExtractAudio` postprocessor (single-pass loudnorm outputs 192 kHz,
+so we go back to 48 kHz).
 
-**Dlaczego deno.** YouTube zabezpiecza adresy plików zagadkami w JavaScripcie. yt-dlp rozwiązuje je
-skryptem [yt-dlp-ejs](https://github.com/yt-dlp/ejs), który uruchamia w [deno](https://deno.com) bez
-dostępu do sieci i dysku. Bez deno zostają tylko nieliczne formaty.
+**Why deno.** YouTube protects file addresses with JavaScript puzzles. yt-dlp solves them
+with the [yt-dlp-ejs](https://github.com/yt-dlp/ejs) script, which it runs in [deno](https://deno.com) without
+network or disk access. Without deno only a few formats remain.
 
-**Wątki.** Okno (Tk) działa w jednym wątku. Pobieranie idzie w osobnym wątku, który zgłasza postęp
-przez kolejkę, a okno odczytuje ją co 80 ms. Anulowanie ustawia flagę, a najbliższy sygnał postępu
-z yt-dlp przerywa pobieranie i usuwa pliki `.part` oraz pobraną miniaturę.
+**Threads.** The window (Tk) runs in one thread. Downloading runs in a separate thread that reports progress
+through a queue, and the window reads it every 80 ms. Cancelling sets a flag, and the next progress signal
+from yt-dlp stops the download and deletes the `.part` files and the downloaded thumbnail.
 
-**Aktualizacje.** `updates.py` w osobnym wątku pobiera `releases/latest` z API GitHuba, porównuje numer wersji
-z tagiem, z którego zbudowano aplikację, i wybiera plik dla Twojego systemu. Uruchomione ze źródeł Downloadly
-sprawdza aktualizacje tylko po kliknięciu numeru wersji.
+**Language.** All window texts live in `texts.STRINGS` (`en` and `pl`) and are read with `t("key")`.
+The language is read from the settings before the window is built; English is the default.
 
-## Wydawanie nowej wersji
+**Updates.** `updates.py` fetches `releases/latest` from the GitHub API in a separate thread, compares the version number
+with the tag the app was built from, and picks the file for your system. When run from source, Downloadly
+only checks for updates when you click the version number.
 
-Workflow [`release.yml`](.github/workflows/release.yml) po wypchnięciu tagu buduje wersje na macOS
-(Apple Silicon i Intel) oraz Windows, testuje każdą paczkę i publikuje je w Releases:
+## Releasing a new version
+
+The [`release.yml`](.github/workflows/release.yml) workflow builds the macOS (Apple Silicon and Intel)
+and Windows versions after a tag is pushed, tests each package and publishes them in Releases:
 
 ```bash
 git tag v1.0.1
 git push origin v1.0.1
 ```
 
-Numer wersji jest brany z tagu. Wersję na Apple Silicon można zbudować lokalnie z tego samego tagu
-(`git worktree add --detach <folder> v1.0.1`, potem `GITHUB_REF_NAME=v1.0.1 python packaging/build.py macOS-AppleSilicon`)
-i dołączyć przez `gh release upload`. Nowe wydanie warto robić także wtedy, gdy wyjdzie nowy yt-dlp
-z poprawkami dla YouTube.
+The version number comes from the tag. The Apple Silicon version can be built locally from the same tag
+(`git worktree add --detach <folder> v1.0.1`, then `GITHUB_REF_NAME=v1.0.1 python packaging/build.py macOS-AppleSilicon`)
+and attached with `gh release upload`. It's also worth making a new release when a new yt-dlp comes out
+with YouTube fixes.
 
-## Odinstalowanie
+## Uninstall
 
-**macOS:** usuń `Downloadly.app` z **Aplikacji** i folder `~/Library/Application Support/Downloadly`.
+**macOS:** delete `Downloadly.app` from **Applications** and the folder `~/Library/Application Support/Downloadly`.
 
-**Windows:** usuń `Downloadly-Windows.exe` i folder `%APPDATA%\Downloadly` (wpisz to w pasek adresu Eksploratora).
+**Windows:** delete `Downloadly-Windows.exe` and the folder `%APPDATA%\Downloadly` (type it into Explorer's address bar).
 
-Pobrane pliki zostają w wybranym folderze.
+Downloaded files stay in the folder you chose.
 
-## Licencja
+## License
 
-[MIT](LICENSE): możesz używać, zmieniać i rozpowszechniać ten kod, jeśli zostawisz informację o autorze.
+[MIT](LICENSE): you may use, change and distribute this code as long as you keep the author notice.
 
-Wersja do pobrania zawiera programy innych autorów na ich licencjach:
-[yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense), [FFmpeg](https://ffmpeg.org) (GPL, kompilacja z
+The downloadable version includes programs by other authors under their licenses:
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense), [FFmpeg](https://ffmpeg.org) (GPL, build from
 [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)), [deno](https://github.com/denoland/deno) (MIT)
-i [customtkinter](https://github.com/TomSchimansky/CustomTkinter) (MIT).
-Czcionki [Space Grotesk](https://github.com/floriankarsten/space-grotesk) i
-[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) są na licencji SIL Open Font License
-(pliki licencji w `downloadly/assets/fonts`).
+and [customtkinter](https://github.com/TomSchimansky/CustomTkinter) (MIT).
+The [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) fonts are under the SIL Open Font License
+(license files in `downloadly/assets/fonts`).
 
 ---
 
-<p align="center">Zrobione przez <a href="https://smileyypk.github.io">Smileyy</a> · więcej aplikacji na <a href="https://smileyypk.github.io">smileyypk.github.io</a></p>
+<p align="center">Made by <a href="https://smileyypk.github.io">Smileyy</a> · more apps at <a href="https://smileyypk.github.io">smileyypk.github.io</a></p>
