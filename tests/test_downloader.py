@@ -119,7 +119,7 @@ class DownloaderTest(unittest.TestCase):
         job = self.job()
         self.downloader.run(job)
         self.assertEqual(job.state, ERROR)
-        self.assertIn("prywatny", job.error)
+        self.assertIn("private video", job.error)
 
     def test_cancel_removes_partial_files(self):
         FakeYDL.script = "slow"
@@ -148,7 +148,7 @@ class DownloaderTest(unittest.TestCase):
         info = fetch_info("u", False, "https://i.ytimg.com/x.jpg", ydl_class=FakeYDL, tool_options={})
         self.assertEqual((info.title, info.channel, info.duration, info.thumbnail), ("Film", "Kanał", 61, b"jpg"))
         FakeYDL.script = "error"
-        with self.assertRaisesRegex(RuntimeError, "niedostępny"):
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
             fetch_info("u", False, ydl_class=FakeYDL, tool_options={})
 
     def test_subtitles_next_to_video(self):
@@ -166,7 +166,7 @@ class DownloaderTest(unittest.TestCase):
         job = self.job(subtitles=True)
         self.downloader.run(job)
         self.assertEqual(job.state, DONE)
-        self.assertEqual(job.notes, ["napisy niedostępne"])
+        self.assertEqual(job.notes, ["subtitles unavailable"])
         self.assertEqual([bool(c.get("writesubtitles")) for c in FakeYDL.calls], [True, False])
 
     def test_no_subtitles_in_language(self):
@@ -174,7 +174,7 @@ class DownloaderTest(unittest.TestCase):
         job = self.job(subtitles=True)
         self.downloader.run(job)
         self.assertEqual(job.state, DONE)
-        self.assertEqual(job.notes, ["brak napisów PL/EN"])
+        self.assertEqual(job.notes, ["no PL/EN subtitles"])
 
     def test_options_reach_ytdlp(self):
         self.downloader.run(self.job(clip=(30, 75)))
@@ -207,7 +207,7 @@ class DownloaderTest(unittest.TestCase):
         self.assertEqual(results[1].channel, "officialpsy")
         self.assertEqual(search("   ", ydl_class=FakeYDL), [])
         FakeYDL.script = "error"
-        with self.assertRaisesRegex(RuntimeError, "niedostępny"):
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
             search("x", ydl_class=FakeYDL, tool_options={})
 
     def test_fetch_thumbnails(self):

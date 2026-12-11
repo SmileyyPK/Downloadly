@@ -114,14 +114,14 @@ class AppTest(unittest.TestCase):
         self.app.events.put(("job", job.id, {"state": "downloading", "progress": 0.42, "speed": 2_000_000, "eta": 7}))
         self.pump()
         self.assertIn("42%", row.status.cget("text"))
-        self.assertIn("2,0 MB/s", row.status.cget("text"))
+        self.assertIn("2.0 MB/s", row.status.cget("text"))
 
         done = Path(self.tmp.name) / "Me at the zoo.ogg"
         done.write_bytes(b"x" * 2500)
         self.app.events.put(("job", job.id, {"state": "done", "progress": 1.0, "files": [done]}))
         self.pump()
-        self.assertIn("Gotowe", row.status.cget("text"))
-        self.assertEqual(row.button.cget("text"), "Pokaż")
+        self.assertIn("Done", row.status.cget("text"))
+        self.assertEqual(row.button.cget("text"), "Show")
         self.app.clear_finished()
         self.assertEqual(self.app.rows, {})
 
@@ -143,7 +143,7 @@ class AppTest(unittest.TestCase):
         self.app.events.put(("job", job.id, {"state": "error", "error": "Film jest niedostępny."}))
         self.pump()
         row = self.app.rows[job.id]
-        self.assertEqual(row.button.cget("text"), "Ponów")
+        self.assertEqual(row.button.cget("text"), "Retry")
         row._action()
         self.assertEqual(len(self.app.downloader.jobs), 2)
         self.assertNotIn(job.id, self.app.rows)
@@ -155,7 +155,7 @@ class AppTest(unittest.TestCase):
         row = self.app.rows[job.id]
         row._action()
         self.assertTrue(job.cancel.is_set())
-        self.assertEqual(row.status.cget("text"), "Anulowano")
+        self.assertEqual(row.status.cget("text"), "Cancelled")
 
     def test_newest_on_top(self):
         for fmt in ("mp3", "wav", "ogg"):
@@ -168,7 +168,7 @@ class AppTest(unittest.TestCase):
     def test_bad_link(self):
         self.app.url_var.set("https://vimeo.com/123")
         self.pump()
-        self.assertIn("nie wygląda", self.app.preview_title.cget("text"))
+        self.assertIn("doesn't look like", self.app.preview_title.cget("text"))
         self.app.download()
         self.assertEqual(self.app.downloader.jobs, [])
 
@@ -205,7 +205,7 @@ class AppTest(unittest.TestCase):
     def test_search_and_pick(self):
         self.app.url_var.set("lofi   hip hop")
         self.pump()
-        self.assertIn("Szukaj na YouTube", self.app.preview_title.cget("text"))
+        self.assertIn("Search YouTube", self.app.preview_title.cget("text"))
         self.app.download()  # zamiast pobierać: szuka
         self.wait_for(lambda: self.app.search_dialog is not None and self.app.search_dialog.winfo_exists())
         self.assertEqual(self.app.downloader.jobs, [])
@@ -239,14 +239,14 @@ class AppTest(unittest.TestCase):
         self.app.clip_end.set("")
         self.app.download()
         self.assertEqual(self.app.downloader.jobs, [])
-        self.assertIn("za daleko", self.app.clip_error.cget("text"))
+        self.assertIn("too far", self.app.clip_error.cget("text"))
 
         self.app.clip_start.set("0:05")
         self.app.clip_end.set("0:10")
         self.app.download()
         job = self.app.downloader.jobs[-1]
         self.assertEqual(job.clip, (5, 10))
-        self.assertIn("fragment 0:05–0:10", self.app.rows[job.id].quality_text)
+        self.assertIn("clip 0:05–0:10", self.app.rows[job.id].quality_text)
         self.assertFalse(self.app.clip_var.get())  # nowy link = bez fragmentu
 
     def test_no_clip_for_playlist(self):
@@ -283,7 +283,26 @@ class AppTest(unittest.TestCase):
                                              "subtitles": [Path(self.tmp.name) / "Film.en.srt"],
                                              "notes": []}))
         self.pump()
-        self.assertIn("napisy EN", row.status.cget("text"))
+        self.assertIn("subtitles EN", row.status.cget("text"))
+
+
+    def test_english_by_default(self):
+        from downloadly.texts import get_language
+        self.assertEqual(get_language(), "en")
+        self.assertEqual(self.app.language_switch.get(), "en")
+        self.assertEqual(self.app.download_button.cget("text"), "Download")
+
+    def test_language_switch_is_saved_and_asks_for_restart(self):
+        from downloadly.texts import get_language
+        with mock.patch.object(Settings, "save") as save:
+            self.app.language_switch._select("pl")
+        save.assert_called()
+        self.assertEqual(self.app.settings.language, "pl")
+        self.assertEqual(self.app.tagline.cget("text"), "Uruchom ponownie, aby zastosować")
+        self.assertEqual(get_language(), "en")  # okno zmieni się po ponownym uruchomieniu
+        self.app.language_switch._select("en")
+        self.assertEqual(self.app.settings.language, "en")
+        self.assertEqual(self.app.tagline.cget("text"), "MP3 · MP4 · OGG · WAV from YouTube")
 
 
 if __name__ == "__main__":

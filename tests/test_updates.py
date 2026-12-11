@@ -56,8 +56,8 @@ class CheckTest(unittest.TestCase):
 
     def test_errors_are_readable(self):
         cases = [(urllib.error.URLError("offline"), "internet"),
-                 (urllib.error.HTTPError("u", 404, "nf", {}, None), "wydania"),
-                 (urllib.error.HTTPError("u", 403, "rl", {}, None), "ograniczył")]
+                 (urllib.error.HTTPError("u", 404, "nf", {}, None), "no releases"),
+                 (urllib.error.HTTPError("u", 403, "rl", {}, None), "limiting")]
         for error, text in cases:
             with self.subTest(text=text), self.assertRaisesRegex(updates.UpdateError, text):
                 updates.check("X", "App", "1.0.0", opener=fake_opener(error=error))
