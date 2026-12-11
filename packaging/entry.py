@@ -102,6 +102,6 @@ if "--version" in sys.argv[1:]:
     print(f"Downloadly {__version__}")
     sys.exit(0)
 
-from downloadly.gui import run  # noqa: E402
+from downloadly.__main__ import main  # noqa: E402  (--settings / --language od SmileyyHub)
 
-run()
+main()

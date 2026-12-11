@@ -305,5 +305,41 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.app.tagline.cget("text"), "MP3 · MP4 · OGG · WAV from YouTube")
 
 
+    def test_show_settings_highlights_format_and_folder(self):
+        from downloadly.gui import style
+
+        self.assertEqual(len(self.app.settings_titles), 2)
+        with mock.patch.object(self.app, "focus_force"), mock.patch.object(self.app, "deiconify"):
+            self.app.show_settings()
+        self.assertTrue(all(title.cget("fg") == style.RED for title in self.app.settings_titles))
+        self.app._blink_settings(0)
+        self.assertTrue(all(title.cget("fg") == style.DIM for title in self.app.settings_titles))
+
+
+class MainTest(unittest.TestCase):
+    """__main__: --language zapisuje język, --settings trafia do okna."""
+
+    def test_hub_arguments(self):
+        from downloadly import __main__ as entry
+
+        saved = []
+        with mock.patch("sys.argv", ["downloadly", "--language", "pl", "--settings"]), \
+                mock.patch.object(Settings, "load", return_value=Settings()), \
+                mock.patch.object(Settings, "save", lambda self: saved.append(self.language)), \
+                mock.patch("downloadly.gui.run") as run:
+            entry.main()
+        self.assertEqual(saved, ["pl"])
+        run.assert_called_once_with(open_settings=True)
+
+    def test_plain_start(self):
+        from downloadly import __main__ as entry
+
+        with mock.patch("sys.argv", ["downloadly"]), mock.patch.object(Settings, "save") as save, \
+                mock.patch("downloadly.gui.run") as run:
+            entry.main()
+        save.assert_not_called()
+        run.assert_called_once_with(open_settings=False)
+
+
 if __name__ == "__main__":
     unittest.main()

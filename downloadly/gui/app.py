@@ -383,6 +383,7 @@ class App(ctk.CTk):
         self.search_dialog: Optional[SearchDialog] = None
         self._update_release: Optional[updates.Release] = None
         self._update_skipped = ""
+        self.settings_titles: list[tk.Label] = []  # sekcje z ustawieniami: format i folder
 
         self._build()
         self._show_format(self.settings.format)
@@ -455,6 +456,23 @@ class App(ctk.CTk):
         self._build_format(body)
         self._build_folder(body)
         self._build_queue(body)
+
+    # ---------- SmileyyHub: --settings ----------
+
+    def show_settings(self) -> None:
+        """Ustawienia są w oknie (format, opcje, folder): pokazujemy okno i na chwilę podświetlamy te sekcje."""
+        self.deiconify()
+        self.lift()
+        self.focus_force()
+        self._blink_settings(6)
+
+    def _blink_settings(self, left: int) -> None:
+        color = st.RED if left % 2 == 0 and left > 0 else st.DIM
+        for title in self.settings_titles:
+            if title.winfo_exists():
+                title.configure(fg=color)
+        if left > 0:
+            self.after(260, lambda: self._blink_settings(left - 1))
 
     # ---------- aktualizacje ----------
 
@@ -570,7 +588,8 @@ class App(ctk.CTk):
         self.clip_error = st.label(parent, "", 11, st.ERROR, st.PANEL, anchor="w")
 
     def _build_format(self, body: tk.Frame) -> None:
-        frame, _ = st.section_label(body, "02", t("section_format"))
+        frame, title = st.section_label(body, "02", t("section_format"))
+        self.settings_titles.append(title)
         frame.pack(fill="x", pady=(22, 0))
         row = tk.Frame(body, bg=st.BG)
         row.pack(fill="x", pady=(10, 0))
@@ -595,7 +614,8 @@ class App(ctk.CTk):
         self.loud_switch = st.switch(options, t("opt_loud"), self.loud_var, self._options_changed)
 
     def _build_folder(self, body: tk.Frame) -> None:
-        frame, _ = st.section_label(body, "03", t("section_folder"))
+        frame, title = st.section_label(body, "03", t("section_folder"))
+        self.settings_titles.append(title)
         frame.pack(fill="x", pady=(22, 0))
         row = tk.Frame(body, bg=st.BG)
         row.pack(fill="x", pady=(10, 0))
@@ -976,8 +996,10 @@ class App(ctk.CTk):
         self.destroy()
 
 
-def run() -> None:
+def run(open_settings: bool = False) -> None:
     load_fonts()
     st.apply_theme()
     app = App()
+    if open_settings:
+        app.after(400, app.show_settings)
     app.mainloop()
