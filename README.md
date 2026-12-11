@@ -207,6 +207,10 @@ Settings file: macOS `~/Library/Application Support/Downloadly/settings.json`,
 Windows `%APPDATA%\Downloadly\settings.json`. The language is stored as `"language": "en"` or `"pl"`;
 a settings file without it means English.
 
+**Started from [SmileyyHub](https://github.com/SmileyyPK/SmileyyHub).** The hub passes `--language en|pl`
+(saved like the switch in the header) and, for **Open full settings**, `--settings`: the window comes to the
+front and the **Format** and **Folder** sections flash red. Both arguments also work from a terminal.
+
 **MP4 quality is an upper limit.** If the video isn't available in 1080p, the next lower quality is downloaded.
 “Max” takes the best available (with “Compatible MP4” on, the best in H.264, usually 1080p).
 
