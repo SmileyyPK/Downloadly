@@ -19,13 +19,15 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from .texts import t
+
 OWNER = "SmileyyPK"
 API = "https://api.github.com/repos/{owner}/{repo}/releases/latest"
 DISABLE_ENV = "SMILEYY_NO_UPDATE_CHECK"
 
 
 class UpdateError(Exception):
-    """Błąd z czytelnym opisem po polsku."""
+    """Błąd z czytelnym opisem w języku okna."""
 
 
 @dataclass(frozen=True)
@@ -97,16 +99,16 @@ def fetch_latest(repo: str, app: str, opener: Callable = _open, timeout: float =
             data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            raise UpdateError("Na GitHubie nie ma jeszcze żadnego wydania.") from error
+            raise UpdateError(t("upd_no_release")) from error
         if error.code in (403, 429):
-            raise UpdateError("GitHub chwilowo ograniczył liczbę zapytań. Spróbuj później.") from error
-        raise UpdateError(f"GitHub odpowiedział błędem {error.code}.") from error
+            raise UpdateError(t("upd_rate_limit")) from error
+        raise UpdateError(t("upd_http", code=error.code)) from error
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-        raise UpdateError("Brak połączenia z GitHubem. Sprawdź internet.") from error
+        raise UpdateError(t("upd_offline")) from error
 
     tag = str(data.get("tag_name") or "")
     if not parse_version(tag):
-        raise UpdateError("GitHub zwrócił wydanie bez numeru wersji.")
+        raise UpdateError(t("upd_no_version"))
     page = str(data.get("html_url") or f"https://github.com/{OWNER}/{repo}/releases/latest")
     wanted = asset_name(app)
     download = next((str(a.get("browser_download_url")) for a in data.get("assets") or []
@@ -143,7 +145,7 @@ def check_in_background(repo: str, app: str, current: str,
         except UpdateError as exc:
             result, error = None, str(exc)
         except Exception as exc:  # aktualizacje nie mogą nigdy wyłożyć aplikacji
-            result, error = None, f"Nie udało się sprawdzić aktualizacji ({exc.__class__.__name__})."
+            result, error = None, t("upd_failed", name=exc.__class__.__name__)
         try:
             on_result(result, error)
         except Exception:

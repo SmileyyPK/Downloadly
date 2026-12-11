@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .formats import SUBTITLE_LANGS, build_options
-from .texts import friendly_error
+from .texts import friendly_error, t
 
 # Stany zadania
 QUEUED, DOWNLOADING, CONVERTING, DONE, ERROR, CANCELLED = (
@@ -129,7 +129,7 @@ def _share_ffmpeg_location(tools: dict) -> None:
 
 def fetch_info(url: str, playlist: bool, thumbnail_url: Optional[str] = None, *,
                ydl_class=None, tool_options: Optional[dict] = None) -> VideoInfo:
-    """Tytuł, kanał, długość i miniatura (bez pobierania filmu). Rzuca RuntimeError z polskim opisem."""
+    """Tytuł, kanał, długość i miniatura (bez pobierania filmu). Rzuca RuntimeError z opisem w języku okna."""
     ydl_class = ydl_class or _ydl_class()
     logger = _Logger()
     options = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": not playlist,
@@ -139,7 +139,7 @@ def fetch_info(url: str, playlist: bool, thumbnail_url: Optional[str] = None, *,
         with ydl_class(options) as ydl:
             info = ydl.extract_info(url, download=False, process=True)
             if info is None:
-                raise RuntimeError(logger.last_error or "Nie udało się odczytać filmu.")
+                raise RuntimeError(logger.last_error or t("err_read"))
             is_list = info.get("_type") == "playlist"
             entries = [e for e in (info.get("entries") or []) if e]
             result = VideoInfo(
@@ -166,7 +166,7 @@ def fetch_info(url: str, playlist: bool, thumbnail_url: Optional[str] = None, *,
 
 def search(query: str, count: int = 12, *, ydl_class=None,
            tool_options: Optional[dict] = None) -> list[SearchResult]:
-    """Wyniki wyszukiwania na YouTube (`ytsearchN:`) bez pobierania filmów. Rzuca RuntimeError po polsku."""
+    """Wyniki wyszukiwania na YouTube (`ytsearchN:`) bez pobierania filmów. Rzuca RuntimeError z opisem w języku okna."""
     query = " ".join((query or "").split())
     if not query:
         return []
@@ -327,7 +327,7 @@ class Downloader:
                 # YouTube często odmawia samych napisów (np. HTTP 429). Wtedy film pobieramy bez nich.
                 if not (job.subtitles and "subtitles" in str(exc).lower()) or job.cancel.is_set():
                     raise
-                job.notes.append("napisy niedostępne")
+                job.notes.append(t("note_subs_unavailable"))
                 logger.last_error = ""
                 code = attempt(False)
             check_cancel()
@@ -336,12 +336,12 @@ class Downloader:
                 if job.subtitles:
                     job.subtitle_files = find_subtitles(job.files)
                     if not job.subtitle_files and not job.notes:
-                        job.notes.append("brak napisów PL/EN")
+                        job.notes.append(t("note_no_subs"))
                 self.notify(job.id, {"state": DONE, "progress": 1.0, "files": list(job.files),
                                      "partial": bool(code), "subtitles": list(job.subtitle_files),
                                      "notes": list(job.notes)})
             else:
-                raise RuntimeError(logger.last_error or "Nic nie zostało pobrane.")
+                raise RuntimeError(logger.last_error or t("err_nothing"))
         except Cancelled:
             self._finish_cancel(job, seen)
         except Exception as exc:

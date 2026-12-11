@@ -26,8 +26,8 @@ from ..downloader import (CANCELLED, CONVERTING, DONE, DOWNLOADING, ERROR, FINIS
 from ..formats import FORMAT_KEYS, FORMATS
 from ..links import Link, parse
 from ..settings import Settings
-from ..texts import (check_clip, display_path, films, human_size, human_speed, human_time, human_views, shorten,
-                     subtitle_langs)
+from ..texts import (LANGUAGES, check_clip, display_path, films, get_language, human_size, human_speed, human_time,
+                     human_views, set_language, shorten, subtitle_langs, t, translate)
 from . import style as st
 from .tk_fonts import load_fonts
 
@@ -37,10 +37,8 @@ MOD_LABEL = "⌘" if IS_MAC else "Ctrl+"
 THUMB = (160, 90)
 SEARCH_THUMB = (128, 72)
 UPDATE_EVERY_MS = 24 * 60 * 60 * 1000  # przy otwartym oknie sprawdzamy raz na dobę
-STEPS = {"ExtractAudio": "Konwersja do {fmt}…", "Merger": "Łączenie obrazu i dźwięku…",
-         "VideoRemuxer": "Zapisywanie jako MP4…", "Metadata": "Dopisywanie tagów…",
-         "EmbedThumbnail": "Dodawanie okładki…", "Loudnorm": "Konwersja do {fmt} i wyrównanie głośności…",
-         "SubtitlesConvertor": "Zamiana napisów na .srt…"}
+# kroki konwersji yt-dlp, dla których mamy opis (klucz tłumaczenia „step_<krok>”)
+STEPS = ("ExtractAudio", "Merger", "VideoRemuxer", "Metadata", "EmbedThumbnail", "Loudnorm", "SubtitlesConvertor")
 
 
 def looks_like_url(text: str) -> bool:
@@ -95,7 +93,7 @@ class ConfirmDialog(ctk.CTkToplevel):
         buttons = tk.Frame(body, bg=st.BG)
         buttons.pack(fill="x", pady=(24, 0))
         st.primary_button(buttons, confirm, lambda: self._close(True), width=170, height=40).pack(side="right")
-        st.ghost_button(buttons, "Anuluj", lambda: self._close(False), width=100, height=40,
+        st.ghost_button(buttons, t("cancel"), lambda: self._close(False), width=100, height=40,
                         size=14).pack(side="right", padx=(0, 10))
         self.bind("<Escape>", lambda _e: self._close(False))
         self.protocol("WM_DELETE_WINDOW", lambda: self._close(False))
@@ -137,7 +135,7 @@ class SearchDialog(ctk.CTkToplevel):
                  on_pick: Callable[[SearchResult], None]) -> None:
         super().__init__(parent, fg_color=st.BG)
         self.withdraw()
-        self.title(f"{APP_NAME} · szukaj")
+        self.title(t("search_title", app=APP_NAME))
         self.transient(parent)
         st.prepare_window(self)
         self.results = results
@@ -152,8 +150,8 @@ class SearchDialog(ctk.CTkToplevel):
         head = tk.Frame(self, bg=st.BG)
         head.pack(fill="x", padx=26, pady=(22, 12))
         tk.Frame(head, bg=st.RED, width=28, height=2).pack(anchor="w", pady=(0, 12))
-        st.label(head, f"Wyniki dla „{shorten(query, 48)}”", 19, st.TEXT, bold=True, anchor="w").pack(fill="x")
-        st.label(head, "Kliknij film, żeby go wybrać  ·  ↑↓ i ↵ z klawiatury  ·  Esc zamyka", 11, st.DIM,
+        st.label(head, t("search_results", query=shorten(query, 48)), 19, st.TEXT, bold=True, anchor="w").pack(fill="x")
+        st.label(head, t("search_help"), 11, st.DIM,
                  mono_font=True, anchor="w").pack(fill="x", pady=(6, 0))
         self.list = ctk.CTkScrollableFrame(self, fg_color=st.BG, corner_radius=0, scrollbar_button_color=st.LINE2,
                                            scrollbar_button_hover_color=st.DIM)
@@ -258,9 +256,9 @@ class JobRow(ctk.CTkFrame):
                      font=st.ctk_font(12, bold=True, mono_font=True)).grid(row=0, column=0, rowspan=2, sticky="w")
         self.title = st.label(inner, "", 14, st.TEXT, st.PANEL, bold=True, anchor="w")
         self.title.grid(row=0, column=1, sticky="ew", padx=(14, 10))
-        self.status = st.label(inner, "W kolejce", 11, st.DIM, st.PANEL, mono_font=True, anchor="w")
+        self.status = st.label(inner, t("job_queued"), 11, st.DIM, st.PANEL, mono_font=True, anchor="w")
         self.status.grid(row=1, column=1, sticky="ew", padx=(14, 10), pady=(3, 0))
-        self.button = st.ghost_button(inner, "Anuluj", self._action, width=86, height=30, size=12, bg=st.PANEL)
+        self.button = st.ghost_button(inner, t("cancel"), self._action, width=86, height=30, size=12, bg=st.PANEL)
         self.button.grid(row=0, column=2, rowspan=2, sticky="e")
         self.bar = ctk.CTkProgressBar(self, height=4, corner_radius=2, fg_color=st.LINE, progress_color=st.RED)
         self.bar.set(0)
@@ -273,7 +271,8 @@ class JobRow(ctk.CTkFrame):
         suffix = f"  ·  {quality}{' kb/s' if FORMATS[self.job.fmt].audio else ''}" if quality else ""
         if self.job.clip:
             start, end = self.job.clip
-            suffix += f"  ·  fragment {human_time(start)}–{human_time(end) if end is not None else 'koniec'}"
+            end_text = human_time(end) if end is not None else t("clip_end_word")
+            suffix += "  ·  " + t("job_clip", start=human_time(start), end=end_text)
         self.title.configure(text=shorten(title, 64))
         self.quality_text = suffix
 
@@ -292,38 +291,39 @@ class JobRow(ctk.CTkFrame):
         if state == DOWNLOADING:
             parts = [f"{round(change.get('progress', 0) * 100)}%"]
             if change.get("count"):
-                parts.append(f"film {change['item']}/{change['count']}")
+                parts.append(t("job_item", item=change["item"], count=change["count"]))
             if change.get("speed"):
                 parts.append(human_speed(change["speed"]))
             if change.get("eta") is not None:
-                parts.append(f"zostało {human_time(change['eta'])}")
+                parts.append(t("job_eta", time=human_time(change["eta"])))
             self._status("  ·  ".join(parts) + self.quality_text, st.MUTED)
         elif state == CONVERTING:
-            step = STEPS.get(change.get("step", ""), "Konwersja…").format(fmt=FORMATS[self.job.fmt].label)
+            step = change.get("step", "")
+            step = t(f"step_{step}", fmt=FORMATS[self.job.fmt].label) if step in STEPS else t("job_converting")
             self._status(step, st.MUTED)
         elif state == DONE:
             files = [f for f in change.get("files", self.job.files) if f.exists()]
             size = sum(f.stat().st_size for f in files)
             what = films(len(files)) if self.job.playlist else human_size(size)
-            note = "  ·  część filmów się nie pobrała" if change.get("partial") else ""
+            note = "  ·  " + t("job_partial") if change.get("partial") else ""
             extra = ""
             langs = subtitle_langs(change.get("subtitles") or [])
             if langs:
-                extra += f"  ·  napisy {', '.join(langs)}"
+                extra += "  ·  " + t("job_subtitles", langs=", ".join(langs))
             for text in change.get("notes") or []:
                 extra += f"  ·  {text}"
-            self._status(f"Gotowe  ·  {what}{extra}{note}", st.ERROR if note else st.OK)
+            self._status(f"{t('job_done')}  ·  {what}{extra}{note}", st.ERROR if note else st.OK)
             self.bar.configure(progress_color=st.OK)
             self.bar.set(1)
-            self.button.configure(text="Pokaż")
+            self.button.configure(text=t("show"))
         elif state == ERROR:
             self._status(change.get("error") or self.job.error, st.ERROR)
             self.bar.set(0)
-            self.button.configure(text="Ponów")
+            self.button.configure(text=t("retry"))
         elif state == CANCELLED:
-            self._status("Anulowano", st.DIM)
+            self._status(t("job_cancelled"), st.DIM)
             self.bar.set(0)
-            self.button.configure(text="Ponów")
+            self.button.configure(text=t("retry"))
 
     def _status(self, text: str, color: str) -> None:
         self.status.configure(text=shorten(text, 96), fg=color)
@@ -339,7 +339,7 @@ class JobRow(ctk.CTkFrame):
             if self.state == QUEUED:  # jeszcze nie ruszyło: od razu anulowane
                 self.update_job({"state": CANCELLED})
             else:  # wątek pobierania zgłosi CANCELLED, gdy posprząta pliki
-                self._status("Anulowanie…", st.DIM)
+                self._status(t("job_cancelling"), st.DIM)
                 self.button.configure(state="disabled")
 
     def finished(self) -> bool:
@@ -360,6 +360,7 @@ class App(ctk.CTk):
             self.iconphoto(True, self._dock_icon)
 
         self.settings = Settings.load()
+        set_language(self.settings.language)  # przed budową okna: wszystkie napisy w wybranym języku
         self.events: queue.Queue = queue.Queue()
         self.downloader = Downloader(lambda job_id, change: self.events.put(("job", job_id, change)))
         self.rows: dict[int, JobRow] = {}
@@ -416,15 +417,19 @@ class App(ctk.CTk):
         self.version_label.bind("<Button-1>", lambda _e: self._check_updates(manual=True))
         self.version_label.bind("<Enter>", lambda _e: self.version_label.configure(fg=st.RED))
         self.version_label.bind("<Leave>", lambda _e: self.version_label.configure(fg=st.DIM))
-        self.tagline = st.label(head, "MP3 · MP4 · OGG · WAV z YouTube", 11, st.DIM, mono_font=True)
-        self.tagline.pack(side="right")
+        # język okna: English / Polski (zapisywany w ustawieniach, działa po ponownym uruchomieniu)
+        self.language_switch = st.Segmented(head, [(code, name) for code, name in LANGUAGES.items()],
+                                            self.settings.language, self._pick_language)
+        self.language_switch.pack(side="right")
+        self.tagline = st.label(head, t("tagline"), 11, st.DIM, mono_font=True)
+        self.tagline.pack(side="right", padx=(0, 14))
         # pigułka „nowa wersja” w miejscu podpisu: pokazywana dopiero, gdy GitHub ma nowsze wydanie
         self.update_bar = ctk.CTkFrame(head, fg_color=st.RED_SOFT, border_width=1, border_color=st.RED_LINE,
                                        corner_radius=15, bg_color=st.BG)
         self.update_text = ctk.CTkLabel(self.update_bar, text="", font=st.ctk_font(11, mono_font=True),
                                         text_color=st.TEXT, height=22)
         self.update_text.pack(side="left", padx=(14, 8), pady=4)
-        ctk.CTkButton(self.update_bar, text="Pobierz", command=self._download_update, width=64, height=22,
+        ctk.CTkButton(self.update_bar, text=t("update_get"), command=self._download_update, width=64, height=22,
                       corner_radius=11, fg_color=st.RED, hover_color=st.RED_HOVER, text_color=st.INK,
                       font=st.ctk_font(11, bold=True)).pack(side="left", pady=4)
         ctk.CTkButton(self.update_bar, text="×", command=self._skip_update, width=22, height=22, corner_radius=11,
@@ -439,9 +444,9 @@ class App(ctk.CTk):
         inner.pack(fill="x", padx=30, pady=9)
         self.tools_dot = st.label(inner, "●", 10, st.DIM, st.BG2)
         self.tools_dot.pack(side="left")
-        self.tools_label = st.label(inner, "sprawdzam yt-dlp, ffmpeg i deno…", 11, st.DIM, st.BG2, mono_font=True)
+        self.tools_label = st.label(inner, t("tools_checking"), 11, st.DIM, st.BG2, mono_font=True)
         self.tools_label.pack(side="left", padx=(8, 0))
-        st.label(inner, f"↵ pobierz / szukaj  ·  {MOD_LABEL}1–4 format  ·  {MOD_LABEL}O folder", 11, st.DIM, st.BG2,
+        st.label(inner, t("shortcuts", mod=MOD_LABEL), 11, st.DIM, st.BG2,
                  mono_font=True).pack(side="right")
 
         body = tk.Frame(self, bg=st.BG)
@@ -456,7 +461,7 @@ class App(ctk.CTk):
     def _check_updates(self, manual: bool = False) -> None:
         """Pyta GitHuba w tle; wynik odbiera pętla okna (tkinter nie lubi innych wątków)."""
         if manual:
-            self.version_label.configure(text="sprawdzam…")
+            self.version_label.configure(text=t("update_checking"))
         box: list = []
         updates.check_in_background(REPO, APP_NAME, __version__, lambda found, error: box.append((found, error)))
 
@@ -468,7 +473,7 @@ class App(ctk.CTk):
             if found and (manual or found.version != self._update_skipped):
                 self._show_update(found)
             if manual:
-                note = "jest nowa wersja" if found else (error or "masz najnowszą wersję")
+                note = t("update_available") if found else (error or t("update_latest"))
                 self.version_label.configure(text=f"v{__version__} · {note}")
                 self.after(5000, lambda: self.version_label.configure(text=f"v{__version__}"))
             else:
@@ -478,13 +483,24 @@ class App(ctk.CTk):
 
     def _show_update(self, release: updates.Release) -> None:
         self._update_release = release
-        self.update_text.configure(text=f"Nowa wersja {release.version}")
+        self.update_text.configure(text=t("update_new", version=release.version))
         self.tagline.pack_forget()
-        self.update_bar.pack(side="right")
+        self.update_bar.pack(side="right", padx=(0, 14))
 
     def _hide_update(self) -> None:
         self.update_bar.pack_forget()
-        self.tagline.pack(side="right")
+        self.tagline.pack(side="right", padx=(0, 14))
+
+    # ---------- język ----------
+
+    def _pick_language(self, code: str) -> None:
+        """Zapisuje wybrany język. Okno zmienia się po ponownym uruchomieniu, więc pokazujemy o tym notkę."""
+        self.settings.language = code
+        self.settings.save()
+        if code == get_language():
+            self.tagline.configure(text=t("tagline"), fg=st.DIM)
+        else:
+            self.tagline.configure(text=translate(code, "restart_to_apply"), fg=st.RED)
 
     def _download_update(self) -> None:
         if self._update_release:
@@ -497,20 +513,20 @@ class App(ctk.CTk):
         self._hide_update()
 
     def _build_link(self, body: tk.Frame) -> None:
-        frame, _ = st.section_label(body, "01", "LINK ALBO WYSZUKIWANIE")
+        frame, _ = st.section_label(body, "01", t("section_link"))
         frame.pack(fill="x")
         row = tk.Frame(body, bg=st.BG)
         row.pack(fill="x", pady=(10, 0))
         self.entry = ctk.CTkEntry(row, textvariable=self.url_var, height=46, corner_radius=23, border_width=1,
                                   fg_color=st.PANEL, border_color=st.LINE2, text_color=st.TEXT,
-                                  placeholder_text="Wklej link albo wpisz, czego szukać…",
+                                  placeholder_text=t("entry_placeholder"),
                                   placeholder_text_color=st.DIM, font=st.ctk_font(14))
         self.entry.pack(side="left", fill="x", expand=True)
         self.entry.bind("<Return>", lambda _e: self.download())
         self.entry.bind("<Escape>", lambda _e: self.url_var.set(""))
         self.entry.bind("<FocusIn>", lambda _e: self.entry.configure(border_color=st.RED), add="+")
         self.entry.bind("<FocusOut>", lambda _e: self.entry.configure(border_color=st.LINE2), add="+")
-        st.ghost_button(row, "Wklej", self.paste, width=92, height=46, size=14).pack(side="left", padx=(10, 0))
+        st.ghost_button(row, t("paste"), self.paste, width=92, height=46, size=14).pack(side="left", padx=(10, 0))
 
         self.preview = st.card(body)
         self.preview.pack(fill="x", pady=(12, 0))
@@ -526,22 +542,23 @@ class App(ctk.CTk):
         self.preview_title.pack(fill="x")
         self.preview_meta = st.label(text, "", 11, st.DIM, st.PANEL, mono_font=True, anchor="w")
         self.preview_meta.pack(fill="x", pady=(6, 0))
-        self.whole_switch = st.switch(text, "Cała playlista", self.whole_var, self._whole_changed, bg=st.PANEL)
+        self.whole_switch = st.switch(text, t("whole_playlist"), self.whole_var, self._whole_changed, bg=st.PANEL)
         self._build_clip(text)
         self._preview_empty()
 
     def _build_clip(self, parent: tk.Frame) -> None:
         """„Tylko fragment”: od–do w m:ss, widoczne przy pojedynczym filmie."""
         self.clip_row = tk.Frame(parent, bg=st.PANEL)
-        self.clip_switch = st.switch(self.clip_row, "Tylko fragment", self.clip_var, self._clip_toggled, bg=st.PANEL)
+        self.clip_switch = st.switch(self.clip_row, t("clip_only"), self.clip_var, self._clip_toggled, bg=st.PANEL)
         self.clip_switch.pack(side="left")
         self.clip_fields = tk.Frame(self.clip_row, bg=st.PANEL)
         self.clip_entries = []
-        for caption, variable in (("od", self.clip_start), ("do", self.clip_end)):
+        for caption, variable, placeholder in ((t("clip_from"), self.clip_start, "0:00"),
+                                               (t("clip_to"), self.clip_end, t("clip_end_word"))):
             st.label(self.clip_fields, caption, 11, st.DIM, st.PANEL, mono_font=True).pack(side="left", padx=(12, 6))
             entry = ctk.CTkEntry(self.clip_fields, textvariable=variable, width=78, height=30, corner_radius=15,
                                  border_width=1, fg_color=st.BG, border_color=st.LINE2, text_color=st.TEXT,
-                                 placeholder_text="0:00" if caption == "od" else "koniec",
+                                 placeholder_text=placeholder,
                                  placeholder_text_color=st.DIM, font=st.ctk_font(12, mono_font=True),
                                  justify="center")
             entry.pack(side="left")
@@ -553,7 +570,7 @@ class App(ctk.CTk):
         self.clip_error = st.label(parent, "", 11, st.ERROR, st.PANEL, anchor="w")
 
     def _build_format(self, body: tk.Frame) -> None:
-        frame, _ = st.section_label(body, "02", "FORMAT I JAKOŚĆ")
+        frame, _ = st.section_label(body, "02", t("section_format"))
         frame.pack(fill="x", pady=(22, 0))
         row = tk.Frame(body, bg=st.BG)
         row.pack(fill="x", pady=(10, 0))
@@ -571,30 +588,30 @@ class App(ctk.CTk):
         options = tk.Frame(body, bg=st.BG)
         options.pack(fill="x", pady=(10, 0))
         tk.Frame(options, bg=st.BG, height=26, width=1).pack(side="left")  # stała wysokość wiersza
-        self.tags_switch = st.switch(options, "Okładka i tagi", self.tags_var, self._options_changed)
-        self.compat_switch = st.switch(options, "Zgodne MP4 (H.264 + AAC)", self.compat_var, self._options_changed)
+        self.tags_switch = st.switch(options, t("opt_tags"), self.tags_var, self._options_changed)
+        self.compat_switch = st.switch(options, t("opt_compat"), self.compat_var, self._options_changed)
         langs = ", ".join(lang.upper() for lang in self.settings.sub_langs)
-        self.subs_switch = st.switch(options, f"Napisy .srt ({langs})", self.subs_var, self._options_changed)
-        self.loud_switch = st.switch(options, "Wyrównaj głośność", self.loud_var, self._options_changed)
+        self.subs_switch = st.switch(options, t("opt_subs", langs=langs), self.subs_var, self._options_changed)
+        self.loud_switch = st.switch(options, t("opt_loud"), self.loud_var, self._options_changed)
 
     def _build_folder(self, body: tk.Frame) -> None:
-        frame, _ = st.section_label(body, "03", "ZAPISZ W")
+        frame, _ = st.section_label(body, "03", t("section_folder"))
         frame.pack(fill="x", pady=(22, 0))
         row = tk.Frame(body, bg=st.BG)
         row.pack(fill="x", pady=(10, 0))
         self.folder_label = st.label(row, "", 13, st.TEXT, mono_font=True, anchor="w")
         self.folder_label.pack(side="left", fill="x", expand=True)
-        self.download_button = st.primary_button(row, "Pobierz", self.download, width=150, height=44)
+        self.download_button = st.primary_button(row, t("download"), self.download, width=150, height=44)
         self.download_button.pack(side="right")
-        st.ghost_button(row, "Otwórz", lambda: reveal(self.settings.folder_path()), width=84,
+        st.ghost_button(row, t("open"), lambda: reveal(self.settings.folder_path()), width=84,
                         height=34).pack(side="right", padx=(0, 16))
-        st.ghost_button(row, "Zmień…", self.choose_folder, width=84, height=34).pack(side="right", padx=(0, 8))
+        st.ghost_button(row, t("change"), self.choose_folder, width=84, height=34).pack(side="right", padx=(0, 8))
         self._show_folder()
 
     def _build_queue(self, body: tk.Frame) -> None:
-        frame, _ = st.section_label(body, "04", "POBIERANE")
+        frame, _ = st.section_label(body, "04", t("section_queue"))
         frame.pack(fill="x", pady=(22, 0))
-        self.clear_button = st.ghost_button(frame.row, "Wyczyść gotowe", self.clear_finished, width=124,
+        self.clear_button = st.ghost_button(frame.row, t("clear_finished"), self.clear_finished, width=124,
                                             height=26, size=11)
         self.clear_button.pack(side="right")
         self.list = ctk.CTkScrollableFrame(body, fg_color=st.BG, corner_radius=0,
@@ -602,8 +619,8 @@ class App(ctk.CTk):
         self.list.pack(fill="both", expand=True, pady=(10, 0))
         self.empty = tk.Frame(self.list, bg=st.BG)
         st.sparkle(self.empty, 48, bg=st.BG).pack(pady=(18, 8))
-        st.label(self.empty, "Tu pojawią się pobierane pliki.", 13, st.DIM).pack()
-        st.label(self.empty, "Możesz dodać kilka linków, pobiorą się po kolei.", 12, st.DIM).pack(pady=(2, 0))
+        st.label(self.empty, t("empty_queue"), 13, st.DIM).pack()
+        st.label(self.empty, t("empty_queue_hint"), 12, st.DIM).pack(pady=(2, 0))
         self.empty.pack(fill="x")
 
     # ---------- link i podgląd ----------
@@ -652,21 +669,19 @@ class App(ctk.CTk):
         self.link = link
         if not link:
             if looks_like_url(text):
-                self._preview_message("To nie wygląda na link do YouTube.",
-                                      "Skopiuj adres filmu z paska przeglądarki albo przycisku Udostępnij.", error=True)
+                self._preview_message(t("not_youtube"), t("not_youtube_hint"), error=True)
             else:
                 self.query = " ".join(text.split())
-                self._preview_message(f"Szukaj na YouTube: „{shorten(self.query, 60)}”",
-                                      "↵ albo Pobierz pokaże listę wyników do wyboru")
+                self._preview_message(t("search_prompt", query=shorten(self.query, 60)), t("search_prompt_hint"))
             return
-        self._preview_message("Sprawdzam link…", link.url)
+        self._preview_message(t("checking_link"), link.url)
         self._fetch_job = self.after(350, self._fetch)
 
     def _whole_changed(self) -> None:
         self._reset_clip()
         self.info = None
         self.info_request += 1
-        self._preview_message("Sprawdzam link…", self.link.with_playlist(self.whole_var.get()) if self.link else "")
+        self._preview_message(t("checking_link"), self.link.with_playlist(self.whole_var.get()) if self.link else "")
         self._fetch()
 
     def _fetch(self) -> None:
@@ -692,7 +707,7 @@ class App(ctk.CTk):
         self.info = info
         meta = [info.channel] if info.channel else []
         if info.is_playlist:
-            meta.insert(0, f"Playlista · {films(info.count)}")
+            meta.insert(0, t("playlist_meta", count=films(info.count)))
         elif info.duration:
             meta.append(human_time(info.duration))
         self.preview_title.configure(text=shorten(info.title, 110), fg=st.TEXT)
@@ -703,8 +718,7 @@ class App(ctk.CTk):
             self.clip_end.set(human_time(info.duration))
 
     def _preview_empty(self) -> None:
-        self._preview_message("Wklej link albo wpisz, czego szukać.",
-                              "youtube.com/watch?v=…  ·  youtu.be/…  ·  playlisty  ·  „lofi hip hop”")
+        self._preview_message(t("preview_empty"), t("preview_empty_hint"))
 
     def _preview_message(self, title: str, meta: str, error: bool = False) -> None:
         self.preview_title.configure(text=title, fg=st.ERROR if error else st.MUTED)
@@ -782,7 +796,7 @@ class App(ctk.CTk):
             return
         self.search_request += 1
         request = self.search_request
-        self._preview_message(f"Szukam „{shorten(query, 60)}”…", "YouTube · pierwsze wyniki")
+        self._preview_message(t("searching", query=shorten(query, 60)), t("searching_hint"))
 
         def work() -> None:
             try:
@@ -795,13 +809,12 @@ class App(ctk.CTk):
 
     def _show_results(self, query: str, results: object) -> None:
         if isinstance(results, str):
-            self._preview_message(results, f"Szukano: „{shorten(query, 60)}”", error=True)
+            self._preview_message(results, t("searched_for", query=shorten(query, 60)), error=True)
             return
         if not results:
-            self._preview_message("Nic nie znaleziono.", f"Spróbuj inaczej niż „{shorten(query, 60)}”", error=True)
+            self._preview_message(t("no_results"), t("no_results_hint", query=shorten(query, 60)), error=True)
             return
-        self._preview_message(f"Wyniki dla „{shorten(query, 60)}” są w osobnym oknie.",
-                              "Wybierz film, a pojawi się tu jego podgląd")
+        self._preview_message(t("results_elsewhere", query=shorten(query, 60)), t("results_elsewhere_hint"))
         if self.search_dialog is not None and self.search_dialog.winfo_exists():
             self.search_dialog.close()
         self.search_dialog = SearchDialog(self, query, results, self._pick_result)  # type: ignore[arg-type]
@@ -828,7 +841,7 @@ class App(ctk.CTk):
                                                self.settings.quality(key), self._pick_quality, mono_font=True)
             self.quality_switch.pack()
         self.quality_unit.configure(text="kb/s" if spec.audio and spec.qualities else "")
-        self.hint.configure(text=spec.hint)
+        self.hint.configure(text=t(spec.hint))
         switches = [self.tags_switch, self.compat_switch, self.subs_switch, self.loud_switch]
         for widget in switches:
             widget.pack_forget()
@@ -851,7 +864,7 @@ class App(ctk.CTk):
 
     def choose_folder(self) -> None:
         chosen = filedialog.askdirectory(parent=self, initialdir=str(self.settings.folder_path()),
-                                         title="Gdzie zapisywać pobrane pliki?")
+                                         title=t("choose_folder"))
         if chosen:
             self.settings.folder = chosen
             self.settings.save()
@@ -868,8 +881,7 @@ class App(ctk.CTk):
             if self.query:
                 self.search()
                 return
-            self._preview_message("Najpierw wklej link albo wpisz, czego szukać.",
-                                  "Skopiuj adres z przeglądarki i kliknij Wklej.", error=True)
+            self._preview_message(t("need_link"), t("need_link_hint"), error=True)
             self._focus_entry()
             return
         whole = bool(self.whole_var.get() and link.playlist_id)
@@ -947,16 +959,14 @@ class App(ctk.CTk):
             ytdlp = None
         ffmpeg = tools.version(tools.ffmpeg_path())
         deno = tools.version(tools.deno_path())
-        parts = [f"yt-dlp {ytdlp}" if ytdlp else "yt-dlp ✗", "ffmpeg ✓" if ffmpeg else "ffmpeg ✗ (brak konwersji)",
-                 "deno ✓" if deno else "deno ✗ (mniej formatów)"]
+        parts = [f"yt-dlp {ytdlp}" if ytdlp else "yt-dlp ✗", "ffmpeg ✓" if ffmpeg else t("tools_no_ffmpeg"),
+                 "deno ✓" if deno else t("tools_no_deno")]
         self.events.put(("tools", 0, (bool(ytdlp and ffmpeg and deno), "  ·  ".join(parts))))
 
     def close(self) -> None:
         active = [r for r in self.rows.values() if not r.finished()]
         if active and not ConfirmDialog.ask(
-                self, "Przerwać pobieranie?",
-                f"W kolejce i w trakcie: {films(len(active))}. Niedokończone pliki zostaną usunięte.",
-                "Przerwij i zamknij"):
+                self, t("quit_title"), t("quit_text", count=films(len(active))), t("quit_confirm")):
             return
         for row in active:
             row.job.cancel.set()

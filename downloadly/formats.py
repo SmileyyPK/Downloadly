@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence
 
-from .texts import clip_label
+from .texts import clip_label, t
 
 
 @dataclass(frozen=True)
@@ -30,22 +30,21 @@ class Format:
     qualities: tuple[Quality, ...]
     default_quality: str
     tags: bool            # czy da się dodać okładkę i tagi
-    hint: str
+    hint: str             # klucz tłumaczenia opisu (texts.STRINGS), np. "hint_mp3"
 
 
 FORMATS: dict[str, Format] = {
     "mp3": Format("mp3", "MP3", True, "mp3",
                   (Quality("320", "320"), Quality("256", "256"), Quality("192", "192"), Quality("128", "128")),
-                  "192", True, "Muzyka do każdego odtwarzacza. Liczba to kb/s: im więcej, tym lepszy dźwięk."),
+                  "192", True, "hint_mp3"),
     "mp4": Format("mp4", "MP4", False, "mp4",
                   (Quality("best", "Max"), Quality("1080", "1080p"), Quality("720", "720p"),
                    Quality("480", "480p"), Quality("360", "360p")),
-                  "1080", True, "Film z dźwiękiem. Wysokość obrazu to górna granica, niżej idzie, gdy wyższej nie ma."),
+                  "1080", True, "hint_mp4"),
     "ogg": Format("ogg", "OGG", True, "vorbis",
                   (Quality("256", "256"), Quality("192", "192"), Quality("128", "128")),
-                  "192", True, "Otwarty format Vorbis (gry, Linux, Firefox). Liczba to kb/s."),
-    "wav": Format("wav", "WAV", True, "wav", (), "", False,
-                  "Dźwięk bez kompresji do montażu i DAW. Około 10 MB na minutę."),
+                  "192", True, "hint_ogg"),
+    "wav": Format("wav", "WAV", True, "wav", (), "", False, "hint_wav"),
 }
 FORMAT_KEYS = tuple(FORMATS)
 
@@ -95,7 +94,7 @@ class ClipRange:
 
 def output_template(playlist: bool, clip: Optional[tuple] = None) -> str:
     if playlist:
-        return "%(playlist_title|Playlista)s/%(playlist_index|0)02d. %(title)s.%(ext)s"
+        return "%(playlist_title|" + t("playlist_folder") + ")s/%(playlist_index|0)02d. %(title)s.%(ext)s"
     if clip:
         return f"%(title)s ({clip_label(*clip)}).%(ext)s"
     return "%(title)s.%(ext)s"

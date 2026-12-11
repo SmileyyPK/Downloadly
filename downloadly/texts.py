@@ -304,7 +304,7 @@ def human_size(size: Optional[float]) -> str:
         if size < 1000 or unit == "GB":
             if unit == "B":
                 return f"{int(size)} B"
-            return f"{size:.1f} {unit}".replace(".", ",")
+            return _decimal(f"{size:.1f} {unit}")
         size /= 1000
     return "?"  # pragma: no cover
 
@@ -337,7 +337,9 @@ def display_path(path: Path) -> str:
 
 
 def films(count: int) -> str:
-    """1 film, 2 filmy, 5 filmów, 22 filmy."""
+    """1 video, 5 videos; po polsku: 1 film, 2 filmy, 5 filmów, 22 filmy."""
+    if _language != "pl":
+        return f"{count} video" if count == 1 else f"{count} videos"
     if count == 1:
         return "1 film"
     if count % 10 in (2, 3, 4) and count % 100 not in (12, 13, 14):
@@ -347,36 +349,36 @@ def films(count: int) -> str:
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
-# (fragment komunikatu yt-dlp, wyjaśnienie po polsku); pierwsze dopasowanie wygrywa
+# (fragment komunikatu yt-dlp, klucz tłumaczenia z wyjaśnieniem); pierwsze dopasowanie wygrywa
 _ERRORS = (
-    ("private video", "To film prywatny. Może go obejrzeć tylko właściciel i osoby, którym go udostępnił."),
-    ("members-only", "Film tylko dla członków kanału."),
-    ("join this channel", "Film tylko dla członków kanału."),
-    ("confirm your age", "Film z ograniczeniem wiekowym: YouTube wymaga zalogowania, więc nie da się go pobrać."),
-    ("age-restricted", "Film z ograniczeniem wiekowym: YouTube wymaga zalogowania, więc nie da się go pobrać."),
-    ("not a bot", "YouTube chwilowo blokuje pobieranie z tej sieci. Spróbuj za kilka minut albo z innej sieci."),
-    ("http error 429", "YouTube chwilowo blokuje pobieranie z tej sieci (za dużo zapytań). Spróbuj za kilka minut."),
-    ("not available in your country", "Film jest niedostępny w Twoim kraju."),
-    ("blocked it in your country", "Film jest niedostępny w Twoim kraju."),
-    ("premieres in", "To premiera, która jeszcze się nie zaczęła."),
-    ("this live event will begin", "Transmisja jeszcze się nie zaczęła."),
-    ("is live", "Trwającej transmisji na żywo nie da się pobrać. Spróbuj po jej zakończeniu."),
-    ("removed", "Film został usunięty."),
-    ("video unavailable", "Film jest niedostępny (usunięty, prywatny albo zablokowany)."),
-    ("this video is unavailable", "Film jest niedostępny (usunięty, prywatny albo zablokowany)."),
-    ("playlist does not exist", "Playlista nie istnieje albo jest prywatna."),
-    ("incomplete youtube id", "Link jest niepełny. Skopiuj go jeszcze raz."),
-    ("ffmpeg", "Nie udało się przekonwertować pliku (ffmpeg)."),
-    ("no space left", "Brak miejsca na dysku."),
-    ("permission denied", "Brak uprawnień do zapisu w wybranym folderze."),
-    ("read-only file system", "Brak uprawnień do zapisu w wybranym folderze."),
-    ("getaddrinfo", "Brak połączenia z internetem."),
-    ("name or service not known", "Brak połączenia z internetem."),
-    ("nodename nor servname", "Brak połączenia z internetem."),
-    ("network is unreachable", "Brak połączenia z internetem."),
-    ("timed out", "Połączenie trwało za długo. Sprawdź internet i spróbuj ponownie."),
-    ("requested format is not available", "Ten film nie ma formatu, o który prosisz. Wybierz inną jakość."),
-    ("sign in", "YouTube wymaga zalogowania, żeby pobrać ten film."),
+    ("private video", "err_private"),
+    ("members-only", "err_members"),
+    ("join this channel", "err_members"),
+    ("confirm your age", "err_age"),
+    ("age-restricted", "err_age"),
+    ("not a bot", "err_bot"),
+    ("http error 429", "err_429"),
+    ("not available in your country", "err_country"),
+    ("blocked it in your country", "err_country"),
+    ("premieres in", "err_premiere"),
+    ("this live event will begin", "err_live_soon"),
+    ("is live", "err_live"),
+    ("removed", "err_removed"),
+    ("video unavailable", "err_unavailable"),
+    ("this video is unavailable", "err_unavailable"),
+    ("playlist does not exist", "err_playlist"),
+    ("incomplete youtube id", "err_incomplete"),
+    ("ffmpeg", "err_ffmpeg"),
+    ("no space left", "err_disk"),
+    ("permission denied", "err_permission"),
+    ("read-only file system", "err_permission"),
+    ("getaddrinfo", "err_offline"),
+    ("name or service not known", "err_offline"),
+    ("nodename nor servname", "err_offline"),
+    ("network is unreachable", "err_offline"),
+    ("timed out", "err_timeout"),
+    ("requested format is not available", "err_format"),
+    ("sign in", "err_sign_in"),
 )
 
 
@@ -384,11 +386,11 @@ def friendly_error(message: str) -> str:
     """Zamienia komunikat yt-dlp na zdanie zrozumiałe dla człowieka."""
     clean = _ANSI.sub("", message or "").strip()
     low = clean.lower()
-    for needle, text in _ERRORS:
+    for needle, key in _ERRORS:
         if needle in low:
-            return text
+            return t(key)
     clean = re.sub(r"^(ERROR:\s*)?(\[[^\]]+\]\s*)?([\w-]{11}:\s*)?", "", clean)
-    return shorten(clean or "Nieznany błąd.", 160)
+    return shorten(clean or t("err_unknown"), 160)
 
 
 _TIME = re.compile(r"^(?:(\d+):)?(?:(\d+):)?(\d+(?:[.,]\d+)?)$")
@@ -421,7 +423,7 @@ def clip_label(start: float, end: Optional[float]) -> str:
     def short(value: float) -> str:
         return human_time(value).replace(":", ".")
 
-    return f"{short(start)}-{short(end) if end is not None else 'koniec'}"
+    return f"{short(start)}-{short(end) if end is not None else t('clip_end_word')}"
 
 
 def check_clip(start_text: str, end_text: str, duration: Optional[float]) -> tuple[Optional[tuple], str]:
@@ -432,24 +434,31 @@ def check_clip(start_text: str, end_text: str, duration: Optional[float]) -> tup
     start = parse_time(start_text) if (start_text or "").strip() else 0.0
     end = parse_time(end_text) if (end_text or "").strip() else None
     if start is None:
-        return None, "Początek wpisz jako m:ss, np. 1:30."
+        return None, t("clip_bad_start")
     if (end_text or "").strip() and end is None:
-        return None, "Koniec wpisz jako m:ss, np. 2:45."
+        return None, t("clip_bad_end")
     if end is not None and end <= start:
-        return None, "Koniec musi być później niż początek."
+        return None, t("clip_end_before_start")
     if duration and start >= duration:
-        return None, f"Film trwa {human_time(duration)}, początek jest za daleko."
+        return None, t("clip_start_too_far", duration=human_time(duration))
     if duration and end is not None and end > duration + 1:
-        return None, f"Film trwa {human_time(duration)}, koniec jest za daleko."
+        return None, t("clip_end_too_far", duration=human_time(duration))
     if start == 0 and end is None:
-        return None, "Wpisz początek albo koniec fragmentu."
+        return None, t("clip_empty")
     return (start, end), ""
 
 
 def human_views(views: Optional[int]) -> str:
-    """300 wyświetleń, 12 tys. wyświetleń, 1,2 mln wyświetleń, 3,4 mld wyświetleń."""
+    """300 views, 12K views, 1.2M views; po polsku: 300 wyświetleń, 12 tys. wyświetleń, 1,2 mln wyświetleń."""
     if views is None or views < 0:
         return ""
+    if _language != "pl":
+        for limit, unit in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")):
+            if views >= limit:
+                value = views / limit
+                number = f"{value:.1f}".replace(".0", "") if value < 10 else str(int(value))
+                return f"{number}{unit} views"
+        return "1 view" if views == 1 else f"{views} views"
     for limit, unit in ((1_000_000_000, "mld"), (1_000_000, "mln"), (1_000, "tys.")):
         if views >= limit:
             value = views / limit
