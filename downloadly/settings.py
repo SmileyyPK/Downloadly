@@ -1,4 +1,4 @@
-"""Ustawienia w pliku JSON (folder, format, jakość, przełączniki, języki napisów).
+"""Ustawienia w pliku JSON (folder, format, jakość, przełączniki, języki napisów, język okna).
 
 macOS:   ~/Library/Application Support/Downloadly/settings.json
 Windows: %APPDATA%\\Downloadly\\settings.json
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import APP_NAME
 from .formats import FORMAT_KEYS, FORMATS, SUBTITLE_LANGS, quality_or_default
+from .texts import DEFAULT_LANGUAGE, LANGUAGES
 
 
 def config_dir() -> Path:
@@ -41,6 +42,7 @@ class Settings:
     subtitles: bool = False   # MP4: napisy .srt obok filmu
     sub_langs: list = field(default_factory=lambda: list(SUBTITLE_LANGS))  # kody języków, np. ["pl", "en"]
     loudnorm: bool = False    # MP3/OGG/WAV: wyrównanie głośności
+    language: str = DEFAULT_LANGUAGE  # język okna: "en" albo "pl"
 
     def quality(self, fmt: str) -> str:
         return quality_or_default(fmt, self.qualities.get(fmt))
@@ -68,6 +70,8 @@ class Settings:
         settings.qualities = {k: quality_or_default(k, settings.qualities.get(k)) for k in FORMAT_KEYS}
         langs = [str(x).strip().lower() for x in settings.sub_langs if isinstance(x, str) and x.strip()]
         settings.sub_langs = [x for x in langs if x.replace("-", "").isalpha()][:6] or list(SUBTITLE_LANGS)
+        if settings.language not in LANGUAGES:
+            settings.language = DEFAULT_LANGUAGE
         return settings
 
     def save(self, path: Path | None = None) -> None:
