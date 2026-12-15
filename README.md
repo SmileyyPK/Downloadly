@@ -82,7 +82,7 @@ nothing else to install. Add links one after another and they download in order.
 | 🎬 | **Compatible MP4** | H.264 + AAC instead of AV1/VP9 by default, so the video opens in QuickTime, Windows Media and on a TV |
 | 💡 | **Clear error messages** | “This is a private video”, “Age-restricted video”, “No internet connection”… |
 | 🌐 | **English or Polish** | English by default; switch to **Polski** in the window header (applies after a restart) |
-| 🔔 | **Update notice** | On start it checks GitHub for a new version (and with it a new yt-dlp). If there is one, a **Download** button appears in the header. Click the version number to check right away. |
+| 🔔 | **Update notice** | On start it checks GitHub for a new version (and with it a new yt-dlp). If there is one, **Update now** appears in the header: the app downloads it, checks it, replaces itself and opens again. Click the version number to check right away. |
 | 🌑 | **Black-and-red look** | like the [smileyypk.github.io](https://smileyypk.github.io) site |
 
 ## 📥 Download
@@ -362,6 +362,7 @@ downloadly/
 ├── settings.py     // settings in JSON (including the window language)
 ├── texts.py        // English/Polish texts (t()), sizes, times (including m:ss parsing), readable yt-dlp errors
 ├── updates.py      // update check (GitHub Releases)
+├── selfupdate.py   // one-click update: verified download, swap after quitting, restart
 ├── gui/
 │   ├── app.py      // window: link/search, preview with clip, format, folder, list, language; results window
 │   ├── style.py    // colors, buttons, switches in the site's style
