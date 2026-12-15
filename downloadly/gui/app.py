@@ -20,7 +20,7 @@ from typing import Callable, Optional
 
 import customtkinter as ctk
 
-from .. import APP_NAME, REPO, __version__, updates
+from .. import APP_NAME, REPO, __version__, selfupdate, updates
 from ..downloader import (CANCELLED, CONVERTING, DONE, DOWNLOADING, ERROR, FINISHED_STATES, QUEUED,
                           Downloader, Job, SearchResult, VideoInfo, fetch_info, fetch_thumbnails, search)
 from ..formats import FORMAT_KEYS, FORMATS
@@ -361,6 +361,7 @@ class App(ctk.CTk):
 
         self.settings = Settings.load()
         set_language(self.settings.language)  # przed budową okna: wszystkie napisy w wybranym języku
+        selfupdate.language = get_language
         self.events: queue.Queue = queue.Queue()
         self.downloader = Downloader(lambda job_id, change: self.events.put(("job", job_id, change)))
         self.rows: dict[int, JobRow] = {}
@@ -430,9 +431,10 @@ class App(ctk.CTk):
         self.update_text = ctk.CTkLabel(self.update_bar, text="", font=st.ctk_font(11, mono_font=True),
                                         text_color=st.TEXT, height=22)
         self.update_text.pack(side="left", padx=(14, 8), pady=4)
-        ctk.CTkButton(self.update_bar, text=t("update_get"), command=self._download_update, width=64, height=22,
-                      corner_radius=11, fg_color=st.RED, hover_color=st.RED_HOVER, text_color=st.INK,
-                      font=st.ctk_font(11, bold=True)).pack(side="left", pady=4)
+        self.update_button = ctk.CTkButton(self.update_bar, text=selfupdate.t("install"), command=self._download_update,
+                                           width=120, height=22, corner_radius=11, fg_color=st.RED,
+                                           hover_color=st.RED_HOVER, text_color=st.INK, font=st.ctk_font(11, bold=True))
+        self.update_button.pack(side="left", pady=4)
         ctk.CTkButton(self.update_bar, text="×", command=self._skip_update, width=22, height=22, corner_radius=11,
                       fg_color="transparent", hover_color=st.PANEL2, text_color=st.MUTED,
                       font=st.ctk_font(13, bold=True)).pack(side="left", padx=(4, 6), pady=4)
@@ -521,9 +523,32 @@ class App(ctk.CTk):
             self.tagline.configure(text=translate(code, "restart_to_apply"), fg=st.RED)
 
     def _download_update(self) -> None:
-        if self._update_release:
-            webbrowser.open(self._update_release.download_url)
-        self._hide_update()
+        """Pobiera nową wersję, podmienia aplikację i uruchamia ją ponownie (bez możliwości: przeglądarka)."""
+        release = self._update_release
+        if not release:
+            return
+        events: list = []  # wyniki z wątku aktualizacji odbiera pętla okna
+        started = selfupdate.update_or_open(release, webbrowser.open, lambda text: events.append(("status", text)),
+                                            lambda: events.append(("quit", "")),
+                                            on_failed=lambda text: events.append(("failed", text)))
+        if not started:
+            self._hide_update()
+            return
+        self.update_button.pack_forget()
+
+        def poll() -> None:
+            while events:
+                kind, text = events.pop(0)
+                if kind == "quit":
+                    self.close()
+                    return
+                self.update_text.configure(text=text)
+                if kind == "failed":
+                    self.update_button.pack(side="left", pady=4, after=self.update_text)
+                    return
+            self.after(200, poll)
+
+        poll()
 
     def _skip_update(self) -> None:
         if self._update_release:
