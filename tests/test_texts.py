@@ -155,7 +155,9 @@ class TranslationsTest(unittest.TestCase):
         package = Path(texts.__file__).parent
         used = set()
         for path in package.rglob("*.py"):
-            used |= set(re.findall(r'\bt\("([a-z_0-9A-Z]+)"', path.read_text("utf-8")))
+            if path.name == "selfupdate.py":  # ma własne teksty EN/PL (selfupdate.t)
+                continue
+            used |= set(re.findall(r'(?<!selfupdate\.)\bt\("([a-z_0-9A-Z]+)"', path.read_text("utf-8")))
         used |= {spec.hint for spec in FORMATS.values()}
         from downloadly.gui.app import STEPS
         used |= {f"step_{step}" for step in STEPS}
